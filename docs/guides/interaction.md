@@ -437,6 +437,15 @@ Three packaged resolver patterns:
 - **`Directed.Strategy`**: sender / receiver pair per node.
 - **`Profile.Strategy`**: full per-party `ViewProfile` decoration.
 
+`Multiparty/BroadcastExecution.lean` runs all parties of a broadcast protocol together
+through `InteractionOver.run`. `Broadcast.syntaxOver` gives each party its
+`Broadcast.Strategy` endpoint for the resolver `Broadcast.view · me` (`strategyOver_eq`).
+`Broadcast.deterministic` is the law in which the owner's pick is the move.
+`Broadcast.project` splits a deterministic `TypeTree.Sampler` into one endpoint per party.
+`run_project` shows that running the endpoints together reproduces `samplePath`, as endpoint
+projection does for choreographies. The law uses `Id`. An observer may also run effects, and
+running every party's effects in a general monad would need an order on the parties.
+
 ### Information kernel vs operational shape
 
 `ViewMode` carries information along **two orthogonal axes**:

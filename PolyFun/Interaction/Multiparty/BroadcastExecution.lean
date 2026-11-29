@@ -26,11 +26,11 @@ A deterministic `TypeTree.Sampler` chooses a move at every node. `project` gives
 its share of such a sampler: the sampler's moves at the party's own nodes, and its
 continuations everywhere. `run_project` shows that running every party's share reproduces
 `TypeTree.samplePath`. A global choice of moves therefore splits into one local endpoint per
-party, and the endpoints jointly play the same path, as in endpoint projection for
+party. Together the endpoints play the same path, as in endpoint projection for
 choreographies.
 
-The law uses `Id`. In this model a party may also run effects when it observes a move, and
-running the effects of every party in a general monad would require an order on the
+The law uses `Id`. In this model a party may also run effects when it observes a move.
+Running the effects of every party in a general monad would require an order on the
 parties.
 
 `view` decides ownership by equality, so it applies to every party type with decidable

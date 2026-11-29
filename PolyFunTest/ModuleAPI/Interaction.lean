@@ -8,6 +8,7 @@ module
 
 import PolyFun.Interaction.Basic.Sampler
 import PolyFun.Interaction.Concurrent.Fairness
+import PolyFun.Interaction.Multiparty.BroadcastExecution
 import PolyFun.Interaction.Multiparty.Observation
 import PolyFun.Interaction.Open.OpenProcess
 import PolyFun.Interaction.Open.OpenProcessInterleave
@@ -47,6 +48,36 @@ example {m : Type u → Type v} [Monad m] {X : Type u}
       let path ← TypeTree.samplePath (rest x) (samplerRest x)
       return ⟨x, path⟩ :=
   TypeTree.samplePath_node rest sampler samplerRest
+
+/-! ## Broadcast execution -/
+
+/-- The finished-protocol equation of the generic runner applies through an ordinary import. -/
+example {Party : Type} [DecidableEq Party] (owners : Multiparty.Broadcast.PartyDecoration Party .done)
+    (sampler : TypeTree.Sampler Id TypeTree.done) :
+    InteractionOver.run owners
+        (fun p => Multiparty.Broadcast.project p TypeTree.done owners sampler)
+        (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic =
+      pure ⟨⟨⟩, PUnit.unit⟩ :=
+  InteractionOver.run_pure _ _ _ _ _
+
+/-- Parties in `Type` run a tree whose moves live in `Type 1`, and the run reproduces the
+sampled path. -/
+example (spec : TypeTree.{1}) (owners : Multiparty.Broadcast.PartyDecoration Bool spec)
+    (sampler : TypeTree.Sampler Id spec) :
+    (Id.run (InteractionOver.run owners
+        (fun p => Multiparty.Broadcast.project p spec owners sampler)
+        (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1 =
+      Id.run (TypeTree.samplePath spec sampler) :=
+  Multiparty.Broadcast.run_project spec owners sampler
+
+/-- A party's projected endpoint is its `Broadcast.Strategy` endpoint. -/
+example (m : Type → Type) (spec : TypeTree.{0})
+    (owners : Multiparty.Broadcast.PartyDecoration Bool spec)
+    (Out : PFunctor.FreeM.Path spec → Type) :
+    StrategyOver (Multiparty.Broadcast.syntaxOver m) true spec owners Out =
+      Multiparty.Broadcast.Strategy m spec owners
+        (fun owner => Multiparty.Broadcast.view owner true) Out :=
+  Multiparty.Broadcast.strategyOver_eq m true spec owners Out
 
 /-! ## Temporal and fairness laws -/
 
