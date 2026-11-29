@@ -71,6 +71,16 @@ example (spec : TypeTree.{1}) (owners : Multiparty.Broadcast.PartyDecoration Boo
       Id.run (TypeTree.samplePath spec sampler) :=
   Multiparty.Broadcast.run_project spec owners sampler
 
+/-- Parties in `Type 1` run a tree whose moves live in `Type`; the law runs in
+`Id` at the larger universe. -/
+example (spec : TypeTree.{0}) (owners : Multiparty.Broadcast.PartyDecoration (ULift.{1} Bool) spec)
+    (sampler : TypeTree.Sampler Id spec) :
+    (Id.run (InteractionOver.run owners
+        (fun p => Multiparty.Broadcast.project p spec owners sampler)
+        (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1 =
+      Id.run (TypeTree.samplePath spec sampler) :=
+  Multiparty.Broadcast.run_project spec owners sampler
+
 /-- A party's projected endpoint is its `Broadcast.Strategy` endpoint. -/
 example (m : Type → Type) (spec : TypeTree.{0})
     (owners : Multiparty.Broadcast.PartyDecoration Bool spec)
@@ -78,7 +88,7 @@ example (m : Type → Type) (spec : TypeTree.{0})
     StrategyOver (Multiparty.Broadcast.syntaxOver m) true spec owners Out =
       Multiparty.Broadcast.Strategy m spec owners
         (fun owner => Multiparty.Broadcast.view owner true) Out :=
-  Multiparty.Broadcast.strategyOver_eq m true spec owners Out
+  Multiparty.Broadcast.strategyOver_syntaxOver m true spec owners Out
 
 /-! ## Temporal and fairness laws -/
 

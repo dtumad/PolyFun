@@ -34,10 +34,9 @@ example :
       (ofPair .two (Policy.reply ⟨false, true⟩)) :=
   ⟨(nash_iff _ _).2 (by simp), fun h => absurd ((subgamePerfect_iff _ _).1 h) (by simp)⟩
 
-/-- Backward induction gives the unique subgame-perfect profile. -/
-example : SubgamePerfect (twoStageOwners Offer fun _ => Bool) pay
-    (backward game (twoStageOwners Offer fun _ => Bool) pay selection) :=
-  subgamePerfect_backward _ _ _ _ isArgmax_selection
+/-- Kuhn's hypotheses hold for the four-coin game, so it has a subgame-perfect profile. -/
+example : ∃ σ, SubgamePerfect (twoStageOwners Offer fun _ => Bool) pay σ :=
+  exists_subgamePerfect game _ _
 
 /-- The maximizing hypothesis is needed: selections that always offer two coins and always
 accept produce a profile that is not subgame perfect. -/
@@ -48,16 +47,8 @@ example : ¬ SubgamePerfect (twoStageOwners Offer fun _ => Bool) pay
     funext fun o => by cases o <;> rfl]
   exact fun h => absurd ((subgamePerfect_iff .two ⟨true, true⟩).1 h) (by simp)
 
-/-- The captain and the mate each follow their share of the backward-induction profile;
-together they play an offer of one coin, accepted. -/
-example : play game
-      (backward game (twoStageOwners Offer fun _ => Bool) pay selection) =
-    (Id.run (InteractionOver.run (twoStageOwners Offer fun _ => Bool)
-      (fun p => Multiparty.Broadcast.project p game (twoStageOwners Offer fun _ => Bool)
-        (backward game (twoStageOwners Offer fun _ => Bool) pay selection))
-      (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1 :=
-  play_eq_run_project _ _ _
-
+-- The captain and the mate each follow their share of the backward-induction profile;
+-- together they play an offer of one coin, accepted.
 /-- info: (PolyFunExamples.SequentialGames.FourCoins.Offer.one, true) -/
 #guard_msgs in
 #eval

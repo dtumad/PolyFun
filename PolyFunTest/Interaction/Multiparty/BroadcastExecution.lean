@@ -32,11 +32,7 @@ def negate : TypeTree.Sampler Id spec := ⟨true, fun b => ⟨!b, fun _ => ⟨�
 /-- The bits of a complete path. -/
 def bits (path : TypeTree.Path spec) : Bool × Bool := (path.1, path.2.1)
 
-/-- Each party's share of `copy`, run together, plays the path `copy` samples. -/
-example : (Id.run (InteractionOver.run owners (fun p => project p spec owners copy)
-    (fun _ _ => PUnit.unit) deterministic)).1 = Id.run (TypeTree.samplePath spec copy) :=
-  run_project spec owners copy
-
+-- Each party's share of `copy`, run together, plays the path `copy` samples.
 /-- info: ((true, true), true, true) -/
 #guard_msgs in
 #eval (bits (Id.run (InteractionOver.run owners (fun p => project p spec owners copy)

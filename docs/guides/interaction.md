@@ -217,7 +217,8 @@ play never reaches, and `samplePath` plays it. The
 [sequential-games tutorial](../../Examples/Tutorials/SequentialGames.lean) treats such
 samplers as strategy profiles of a game whose nodes `Broadcast.PartyDecoration` assigns to
 players. It states Nash and subgame-perfect equilibrium, with subgames given by
-`PFunctor.FreeM.Cursor`, and proves that backward induction is subgame perfect.
+`PFunctor.FreeM.Cursor`, and proves that backward induction with maximizing selection
+functions is subgame perfect.
 
 ## Sequential composition
 
@@ -439,12 +440,14 @@ Three packaged resolver patterns:
 
 `Multiparty/BroadcastExecution.lean` runs all parties of a broadcast protocol together
 through `InteractionOver.run`. `Broadcast.syntaxOver` gives each party its
-`Broadcast.Strategy` endpoint for the resolver `Broadcast.view · me` (`strategyOver_eq`).
+`Broadcast.Strategy` endpoint for the resolver `Broadcast.view · me`
+(`strategyOver_syntaxOver`).
 `Broadcast.deterministic` is the law in which the owner's pick is the move.
-`Broadcast.project` splits a deterministic `TypeTree.Sampler` into one endpoint per party.
-`run_project` shows that running the endpoints together reproduces `samplePath`, as endpoint
-projection does for choreographies. The law uses `Id`. An observer may also run effects, and
-running every party's effects in a general monad would need an order on the parties.
+`Broadcast.project` splits a deterministic `TypeTree.Sampler`, a pure strategy profile, into
+one endpoint per party. `run_project` shows that running the endpoints together reproduces
+`samplePath`: the deterministic, single-run case of endpoint projection for choreographies.
+The law uses `Id`. An observer may also run effects, and running every party's effects in a
+general monad would need a finite enumeration of the parties.
 
 ### Information kernel vs operational shape
 

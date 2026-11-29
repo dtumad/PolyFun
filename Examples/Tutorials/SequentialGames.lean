@@ -16,11 +16,11 @@ import Mathlib.Data.List.MinMax
 /-!
 # Sequential games on interaction trees
 
-A `TypeTree` lists the moves of a finite sequential game, and later move types may depend
-on earlier moves. A `Multiparty.Broadcast.PartyDecoration` names the player who moves at
-each node; every player sees every move. A strategy profile chooses a move at every node,
-including nodes that the play never reaches, so it is a deterministic `TypeTree.Sampler`,
-and `TypeTree.samplePath` plays it.
+A `TypeTree` lists the moves of a sequential game in which every play is finite, and later
+move types may depend on earlier moves. A `Multiparty.Broadcast.PartyDecoration` names the
+player who moves at each node; every player sees every move. A strategy profile chooses a
+move at every node, including nodes that the play never reaches, so it is a deterministic
+`TypeTree.Sampler`, and `TypeTree.samplePath` plays it.
 
 A profile is a Nash equilibrium when no player gains by changing moves at the nodes that
 player owns. It is subgame perfect when its restriction to every subtree, selected by a
@@ -31,9 +31,9 @@ profile, and `exists_subgamePerfect` is Kuhn's existence theorem for finite none
 types. Profiles and selection functions on type trees are those of Escardó and Oliva;
 here equilibrium is stated by unilateral deviations.
 
-`play_eq_run_project` connects profiles to the broadcast model. Each player's share of a
-profile is a `Multiparty.Broadcast.Strategy` endpoint, and running every player's share
-reproduces the play.
+`Multiparty.Broadcast.run_project` connects profiles to the broadcast model. Each player's
+share of a profile is a `Multiparty.Broadcast.Strategy` endpoint, and running every player's
+share reproduces the play.
 
 ## References
 
@@ -67,10 +67,8 @@ theorem play_done (σ : Profile TypeTree.done.{u}) : play .done σ = ⟨⟩ :=
 
 theorem play_node {X : Type u} (rest : X → TypeTree.{u}) (x : X)
     (σs : ∀ x, Profile (rest x)) :
-    play (.node X rest) ⟨x, σs⟩ = ⟨x, play (rest x) (σs x)⟩ := by
-  rw [play, TypeTree.samplePath_node]
-  rfl
-
+    play (.node X rest) ⟨x, σs⟩ = ⟨x, play (rest x) (σs x)⟩ :=
+  TypeTree.samplePath_id_node rest x σs
 
 /-- `AgreesOff i spec owners σ τ` holds when `τ` differs from `σ` only at nodes that
 `owners` assigns to `i`. -/
@@ -128,7 +126,8 @@ def IsArgmax [LE α] : (spec : TypeTree.{u}) → Selection α spec → Prop
 
 /-- Choose a move of maximal value among the listed moves, or `x₀` when the list is
 empty. -/
-def argmaxOn [LinearOrder α] {X : Type u} (xs : List X) (x₀ : X) (p : X → α) : X :=
+def argmaxOn [Preorder α] [DecidableLT α] {X : Type u} (xs : List X) (x₀ : X) (p : X → α) :
+    X :=
   (xs.argmax p).getD x₀
 
 theorem le_argmaxOn [LinearOrder α] {X : Type u} {xs : List X} {x : X} (x₀ : X) (p : X → α)
@@ -181,7 +180,7 @@ theorem subgamePerfect_backward [Preorder α] (spec : TypeTree.{u})
       exact hy
 
 /-- Finite nonempty move types admit a maximizing selection function at every node. The
-proof uses only that each move type is finite. -/
+proof uses that each move type is finite and nonempty, not its `Fintype` enumeration. -/
 theorem exists_isArgmax [LinearOrder α] (spec : TypeTree.{u}) [hF : TypeTree.Fintype spec]
     [hN : TypeTree.Nonempty spec] : ∃ sel : Selection α spec, IsArgmax spec sel := by
   revert hF hN
@@ -206,7 +205,7 @@ theorem exists_subgamePerfect [LinearOrder α] (spec : TypeTree.{u}) [TypeTree.F
 
 /-- Each player follows its share of the profile, and together they play the profile's
 play. -/
-theorem play_eq_run_project [DecidableEq Party] (spec : TypeTree.{u})
+example [DecidableEq Party] (spec : TypeTree.{u})
     (owners : PartyDecoration Party spec) (σ : Profile spec) :
     play spec σ =
       (Id.run (InteractionOver.run owners
@@ -360,7 +359,7 @@ namespace FourCoins
 inductive Offer
   | one
   | two
-  deriving DecidableEq, Repr
+  deriving DecidableEq, Inhabited, Repr
 
 instance instFintypeOffer : Fintype Offer where
   elems := {.one, .two}
