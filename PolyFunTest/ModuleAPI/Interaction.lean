@@ -52,7 +52,8 @@ example {m : Type u → Type v} [Monad m] {X : Type u}
 /-! ## Broadcast execution -/
 
 /-- The finished-protocol equation of the generic runner applies through an ordinary import. -/
-example {Party : Type} [DecidableEq Party] (owners : Multiparty.Broadcast.PartyDecoration Party .done)
+example {Party : Type} [DecidableEq Party]
+    (owners : Multiparty.Broadcast.PartyDecoration Party .done)
     (sampler : TypeTree.Sampler Id TypeTree.done) :
     InteractionOver.run owners
         (fun p => Multiparty.Broadcast.project p TypeTree.done owners sampler)
