@@ -26,8 +26,8 @@ open FourCoins
   let p := profileEquiv _ _ (backward game (twoStageOwners Offer fun _ => Bool) pay selection)
   (p.1, p.2 .one, p.2 .two)
 
-/-- Rejecting one coin is a credible-looking threat that sustains a Nash equilibrium, but it
-is not subgame perfect: the mate would accept one coin if it were offered. -/
+/-- Rejecting one coin is a non-credible threat. It sustains a Nash equilibrium, but not a
+subgame-perfect one: the mate would accept one coin if it were offered. -/
 example :
     Nash (twoStageOwners Offer fun _ => Bool) pay (ofPair .two (Policy.reply ⟨false, true⟩)) ∧
     ¬ SubgamePerfect (twoStageOwners Offer fun _ => Bool) pay
@@ -47,6 +47,25 @@ example : ¬ SubgamePerfect (twoStageOwners Offer fun _ => Bool) pay
   rw [backward_twoStage, show (fun _ : Offer => true) = Policy.reply ⟨true, true⟩ from
     funext fun o => by cases o <;> rfl]
   exact fun h => absurd ((subgamePerfect_iff .two ⟨true, true⟩).1 h) (by simp)
+
+/-- The captain and the mate each follow their share of the backward-induction profile;
+together they play an offer of one coin, accepted. -/
+example : play game
+      (backward game (twoStageOwners Offer fun _ => Bool) pay selection) =
+    (Id.run (InteractionOver.run (twoStageOwners Offer fun _ => Bool)
+      (fun p => Multiparty.Broadcast.project p game (twoStageOwners Offer fun _ => Bool)
+        (backward game (twoStageOwners Offer fun _ => Bool) pay selection))
+      (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1 :=
+  play_eq_run_project _ _ _
+
+/-- info: (PolyFunExamples.SequentialGames.FourCoins.Offer.one, true) -/
+#guard_msgs in
+#eval
+  let path := (Id.run (InteractionOver.run (twoStageOwners Offer fun _ => Bool)
+    (fun p => Multiparty.Broadcast.project p game (twoStageOwners Offer fun _ => Bool)
+      (backward game (twoStageOwners Offer fun _ => Bool) pay selection))
+    (fun _ _ => PUnit.unit) Multiparty.Broadcast.deterministic)).1
+  (path.1, path.2.1)
 
 /-! ## Edge cases -/
 

@@ -8,7 +8,7 @@ module
 
 public import PolyFun.Interaction.Basic.Sampler
 public import PolyFun.Interaction.Basic.TypeTreeFintype
-public import PolyFun.Interaction.Multiparty.Broadcast
+public import PolyFun.Interaction.Multiparty.BroadcastExecution
 public import PolyFun.PFunctor.Free.Displayed.Cursor
 import Mathlib.Data.Fintype.Lattice
 import Mathlib.Data.List.MinMax
@@ -30,6 +30,10 @@ below. `subgamePerfect_backward` shows that maximizing selections give a subgame
 profile, and `exists_subgamePerfect` is Kuhn's existence theorem for finite nonempty move
 types. Profiles and selection functions on type trees are those of Escardó and Oliva;
 here equilibrium is stated by unilateral deviations.
+
+`play_eq_run_project` connects profiles to the broadcast model. Each player's share of a
+profile is a `Multiparty.Broadcast.Strategy` endpoint, and running every player's share
+reproduces the play.
 
 ## References
 
@@ -198,6 +202,18 @@ theorem exists_subgamePerfect [LinearOrder α] (spec : TypeTree.{u}) [TypeTree.F
   let ⟨sel, hsel⟩ := exists_isArgmax (α := α) spec
   ⟨backward spec owners pay sel, subgamePerfect_backward spec owners pay sel hsel⟩
 
+/-! ## Playing a profile through its players -/
+
+/-- Each player follows its share of the profile, and together they play the profile's
+play. -/
+theorem play_eq_run_project [DecidableEq Party] (spec : TypeTree.{u})
+    (owners : PartyDecoration Party spec) (σ : Profile spec) :
+    play spec σ =
+      (Id.run (InteractionOver.run owners
+        (fun p => Multiparty.Broadcast.project p spec owners σ) (fun _ _ => PUnit.unit)
+        Multiparty.Broadcast.deterministic)).1 :=
+  (Multiparty.Broadcast.run_project spec owners σ).symm
+
 /-! ## A single decision -/
 
 /-- In a game with one move, a profile is a Nash equilibrium exactly when its move is optimal
@@ -286,9 +302,9 @@ theorem nash_twoStage_iff [LE α] {A : Type u} {B : A → Type u}
       obtain rfl := hroot nofun
       exact hr b
 
-/-- A two-stage profile is subgame perfect exactly when the offer is optimal for the
-proposer against the reply policy, and the policy gives a best reply to every offer, made or
-not. -/
+/-- A two-stage profile is subgame perfect exactly when two conditions hold. The offer is
+optimal for the proposer against the reply policy, and the policy gives a best reply to every
+offer, made or not. -/
 theorem subgamePerfect_twoStage_iff [Preorder α] {A : Type u} {B : A → Type u}
     (pay : TypeTree.Path (twoStage A B) → Bargainer → α) (a : A) (r : (a : A) → B a) :
     SubgamePerfect (twoStageOwners A B) pay (ofPair a r) ↔
