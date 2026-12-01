@@ -16,6 +16,7 @@ public import ToCslib.Control.Monad.HomTransport
 public import ToCslib.Data.Array
 public import ToCslib.Data.BitVec
 public import ToCslib.Data.ByteArray
+public import ToCslib.Data.ENNReal.AbsDiff
 public import ToCslib.Data.ENNReal.AddSupDistrib
 public import ToCslib.Data.Fin.Cases
 public import ToCslib.Data.Fin.Lattice
@@ -36,6 +37,8 @@ public import ToCslib.MeasureTheory.Measure.Except
 public import ToCslib.MeasureTheory.Measure.Option
 public import ToCslib.MeasureTheory.Measure.Prop
 public import ToCslib.MeasureTheory.Measure.Subprobability
+public import ToCslib.MeasureTheory.Measure.TotalVariation
+public import ToCslib.MeasureTheory.Measure.TotalVariation.Variation
 public import ToCslib.Order.AddSupDistrib
 public import ToCslib.Order.Admissible
 public import ToCslib.Order.DiscreteOmegaCompletePartialOrder

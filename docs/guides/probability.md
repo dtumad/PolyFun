@@ -96,6 +96,18 @@ relates kernel comparison to function factorization for deterministic experiment
   `IsSubprobabilityKernel κ` bounds every fibre. Constant, restricted, pushed-forward,
   pulled-back, composed and product kernels keep the bound, and every Markov kernel is a
   subprobability kernel.
+- **Statistical distance**
+  ([`TotalVariation`](../../ToCslib/MeasureTheory/Measure/TotalVariation.lean),
+  [`TotalVariation/Variation`](../../ToCslib/MeasureTheory/Measure/TotalVariation/Variation.lean),
+  [`ENNReal.absDiff`](../../ToCslib/Data/ENNReal/AbsDiff.lean)).
+  - `Measure.statEDist μ ν` is the supremum, over measurable events, of `absDiff (μ s) (ν s)`;
+    `statDist` is its real value.
+  - It is symmetric, satisfies the triangle inequality, is zero exactly on equal measures, and is
+    one on distinct points.
+  - Measurable post-processing does not increase it (`statEDist_map_le`).
+  - On finite measures, twice `statEDist` is Mathlib's `etvDist` plus the difference of the
+    total masses (`two_mul_statEDist_eq_etvDist_add_absDiff`). So the two distances differ by a
+    factor of two on probability measures, but by no constant factor on subprobability measures.
 - **Optional outcomes and sums**
   ([`MeasurableSpace/Option`](../../ToCslib/MeasureTheory/MeasurableSpace/Option.lean),
   [`MeasurableSpace/Sum`](../../ToCslib/MeasureTheory/MeasurableSpace/Sum.lean),
