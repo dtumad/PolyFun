@@ -40,10 +40,12 @@ base changes are rejected while a pull request belongs to a native stack. See
 
 - **Merging.** The legacy synchronous merge endpoint cannot merge a stacked pull
   request. Use `PUT /repos/Verified-zkEVM/PolyFun/pulls/N/merge-async` with
-  `merge_method` set to `squash` or `rebase` (the repository allows no merge
-  commits) and `sha` set to the reviewed head. It answers with a UUID; poll
-  `GET …/pulls/N/merge-async/UUID` while `status` is `pending`. Branch rules are
-  evaluated when the merge runs, so a rule failure shows as `failed`.
+  `sha` set to the reviewed head. For a protected base with a merge queue,
+  omit `merge_method` so the queue applies its configured method. Poll
+  `GET …/pulls/N/merge-async/UUID` while the returned status is `pending`.
+  An `enqueued` result confirms admission to the queue. Follow its checks and
+  verify the merge commit on the base branch. A rejected request returns `failed`
+  with the reason.
 - **Membership.** A stacked pull request's REST resource has a `stack` object
   with the stack's number and size and the pull request's position.
 - **Changing a base.** Dissolve the stack with
