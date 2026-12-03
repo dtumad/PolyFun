@@ -556,13 +556,14 @@ the allowed answers be those it can give. Then `IsPolyRealizableBy.isPPTOn` conc
 `IsPPTOn bd.input bd.out fun input => (program input).liftM handler`, and
 `IsPolyRealizableWithSilent.isPPTOn` concludes the same from a derivation with silent calls at
 `bd.withSilent`. `IsPolyRealizableBy.machineRealization` and
-`IsPolyRealizableWithSilent.machineRealization` choose one finite probabilistic machine. The
-encodings of the silent summand, the silent handler's certificate and the tag test of `p + y` all
-follow from the map that reads the position of an answer index, which a boundary over `p` already
-needs. `foldlM_multiTapePolyTime`, `findSomeM?_multiTapePolyTime` and `iterate_multiTapePolyTime`
-supply the list and count encodings of the loops. Over an interface presented by kinds,
-`isPolyRealizableBy_handledCall` and `isPolyRealizableWithSilent_handledCall` are a call of one
-kind as a step of a derivation.
+`IsPolyRealizableWithSilent.machineRealization` choose one finite probabilistic machine.
+`Boundary.withSilent` gives the encodings of the silent summand. The tag test of `p + y` and the
+admissibility of `Lens.inl` follow from the map that reads the position of an answer index, which a
+boundary over `p` already needs. The certificate of the handler beside `Handler.silent` follows
+from the handler's own certificate (`Handler.isPPTOn_sum_silent`). `foldlM_multiTapePolyTime`,
+`findSomeM?_multiTapePolyTime` and `iterate_multiTapePolyTime` supply the list and count encodings
+of the loops. Over an interface presented by kinds, `isPolyRealizableBy_handledCall` and
+`isPolyRealizableWithSilent_handledCall` are a call of one kind as a step of a derivation.
 
 [The derivation regression](../../PolyFunFrontier/PolyFunFrontierTest/Derivation.lean) presents an
 inductive type of three requests by the kinds of the indexed sum of the adequacy regression, with
