@@ -290,12 +290,12 @@ abbrev Answer : Kind → Type
   | .coin => Bool
   | .guess => Bool
 
-def payloadEncoding : ∀ t, Payload t ↪ List Bool
+@[expose] def payloadEncoding : ∀ t, Payload t ↪ List Bool
   | .choose => encBits
   | .coin => encUnit
   | .guess => encBits
 
-def answerEncoding : ∀ t, Answer t ↪ List Bool
+@[expose] def answerEncoding : ∀ t, Answer t ↪ List Bool
   | .choose => encBits
   | .coin => encBool
   | .guess => encBool
@@ -317,12 +317,14 @@ noncomputable def indexEncoding : Game.Idx ↪ List Bool :=
 variable (chooser : List Bool → ProbComp (List Bool)) (guesser : List Bool → ProbComp Bool)
 
 /-- The chooser answers `choose`, a fair bit answers `coin` and the guesser answers `guess`. -/
-noncomputable def procedure : ∀ t, Handler ProbComp (monomial (Payload t) (Answer t))
+@[expose] noncomputable def procedure :
+    ∀ t, Handler ProbComp (monomial (Payload t) (Answer t))
   | .choose => ⟨chooser⟩
   | .coin => ⟨fun _ => ProbComp.uniform Bool⟩
   | .guess => ⟨guesser⟩
 
-noncomputable def gameHandler : Handler ProbComp Game := Handler.sigma (procedure chooser guesser)
+@[expose] noncomputable def gameHandler : Handler ProbComp Game :=
+  Handler.sigma (procedure chooser guesser)
 
 /-- Everything a call over `Game` needs, once the chooser and the guesser are strict PPT. -/
 theorem gameAccess (hchooser : IsPPTOn encBits encBits chooser)
