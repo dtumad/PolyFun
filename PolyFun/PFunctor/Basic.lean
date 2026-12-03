@@ -110,6 +110,12 @@ lemma add_B_inr (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) (a : Q.A) 
 lemma add_def (P : PFunctor.{uA₁, uB}) (Q : PFunctor.{uA₂, uB}) :
     P + Q = ⟨P.A ⊕ Q.A, @Sum.rec P.A Q.A (fun _ => Type uB) P.B Q.B⟩ := rfl
 
+/-- Positions of a sum have decidable equality when the positions of both summands do. Instance
+search does not see through `P + Q` to the sum type. -/
+instance instDecidableEqAddA {P : PFunctor.{uA₁, uB}} {Q : PFunctor.{uA₂, uB}} [DecidableEq P.A]
+    [DecidableEq Q.A] : DecidableEq (P + Q).A :=
+  inferInstanceAs (DecidableEq (P.A ⊕ Q.A))
+
 /-- The generalized sum (sigma type) of an indexed family of polynomial functors. -/
 def sigma {I : Type v} (F : I → PFunctor.{uA, uB}) : PFunctor.{max uA v, uB} :=
   ⟨Σ i, (F i).A, fun ⟨i, a⟩ => (F i).B a⟩
@@ -166,6 +172,12 @@ theorem mk.inj_iff {i j : I} {a : (F i).A} {b : (F j).A} :
 theorem mk.inj {i j : I} {a : (F i).A} {b : (F j).A} (h : mk (F := F) i a = mk j b) :
     i = j ∧ HEq a b :=
   mk.inj_iff.mp h
+
+/-- Positions of an indexed sum have decidable equality when the index type and the positions of
+every member do. Instance search does not see through `sigma` to the underlying sigma type. -/
+instance instDecidableEqA [DecidableEq I] [∀ i, DecidableEq (F i).A] :
+    DecidableEq (sigma F).A :=
+  inferInstanceAs (DecidableEq (Σ i, (F i).A))
 
 end sigma
 
