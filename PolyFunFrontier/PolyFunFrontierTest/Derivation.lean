@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFunFrontierTest.Adequacy
+public import PolyFunFrontierTest.Loop
 
 /-!
 # Derivations that follow the program
@@ -33,6 +34,17 @@ true. It is `List.findSomeM?` with a step that makes one call and no call betwee
 silent summand, and `IsPolyRealizableWithSilent.isPPTOn` concludes `IsPPTOn` of `search` handled by
 the handler, with no silent call in sight. The example fails if the loop rule comes to need a call
 in the program, or if the conclusion stops naming the program the user wrote.
+
+The program `flips` flips the fair coin of `PolyFunFrontierTest/Adequacy.lean` `n` times, for a
+count `n` in unary, and returns the parity of the flips. It is `Nat.iterateM` with a step that makes
+one call and no call between iterations, the program of the counted loop of
+`PolyFunFrontierTest/Loop.lean` without its ignored flips. The step is derived by
+`isPolyRealizableBy_call`, moved to the silent summand by `IsPolyRealizableBy.withSilent` and given
+the loop state by `IsPolyRealizableWithSilent.precomp`.
+`IsPolyRealizableWithSilent.iterate_multiTapePolyTime` takes a trivial invariant whose results are
+single bits, and `IsPolyRealizableWithSilent.isPPTOn` concludes `IsPPTOn` of `flips` handled by the
+fair coin. The example fails if the counted loop rule gains a hypothesis that these encodings cannot
+meet together with the others.
 -/
 
 public section
@@ -162,5 +174,33 @@ theorem search_isPPTOn (hchooser : IsPPTOn encBits encBits chooser)
   exact isPolyRealizableWithSilent_handledCall
     (bd := (bd.withInput (encPair bd.input encBits)).withOut (encOption bd.out)) access Kind.guess
     (ComputableInPolyTime.snd _ _) hkeep
+
+/-! ## A counted loop with no calls between iterations -/
+
+/-- `n` fair flips from `false`, each xored into the parity. -/
+def flips (count : ℕ) : Coin.FreeM Bool :=
+  Nat.iterateM count (fun parity => do
+    let flip ← FreeM.lift (P := Coin) ()
+    return xor parity flip) false
+
+/-- The counted loop, handled by the fair coin, is strict PPT. The step is one call, and the loop
+rule puts the calls between iterations on the silent summand. -/
+theorem flips_isPPTOn : IsPPTOn encUnary encBool fun count => (flips count).liftM fair := by
+  let bd : Boundary StepClass.multiTapePolyTime Coin ℕ Bool :=
+    ⟨encUnary, encBool, encUnit, coinIndex⟩
+  refine IsPolyRealizableWithSilent.isPPTOn (bd := bd) fair fair_isPPTOn ?_
+  refine IsPolyRealizableWithSilent.iterate_multiTapePolyTime Loop.hposition ?_ (count := id) .id'
+    (.const false) (fun _ _ _ => True) (fun _ => trivial)
+    (fun _ _ _ _ _ => FreeM.wpFold_demonicUnder_of_forall _ (fun _ => trivial) _)
+    ⟨fun _ => 1, StepClass.isPolyBounded_const _ 1, fun _ parity _ _ _ => by
+      change (encBool parity).length ≤ 1
+      simp⟩
+  -- One flip xored into the parity, which the step reads from the loop state.
+  exact ((isPolyRealizableBy_call (bd := bd.withInput encBool)
+    (query := fun _ => ()) (.const ()) Loop.hanswer
+    (Lens.isAdmissible_id_multiTapePolyTime _ Loop.hposition)
+    (PolyRun.exists_size_answer_le_of_isPPTOn _ _ fair_isPPTOn (.const ()) Loop.hanswer)).withSilent
+      Loop.hposition).precomp (StepClass.HasProd.snd_mem (C := StepClass.multiTapePolyTime)
+        encUnary encBool)
 
 end PolyFunFrontierTest.Derivation

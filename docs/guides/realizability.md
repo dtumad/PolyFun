@@ -616,7 +616,10 @@ request by `id_map`. Each call names its boundary: unification cannot recover `b
 word with `fst ∘ snd`, and the comparison reads `(guess, (bit, (chosen, word)))`. The answer map of
 every call is `snd`, which returns the typed answer. The same file derives a search with
 `findSomeM?_multiTapePolyTime`, whose step makes one call of kind `guess` and returns the word when
-the answer is true.
+the answer is true. It also derives `n` fair coin flips with `iterate_multiTapePolyTime` and a
+trivial invariant. The step is a call derived by `isPolyRealizableBy_call`, moved to the silent
+summand by `IsPolyRealizableBy.withSilent` and given the loop state by
+`IsPolyRealizableWithSilent.precomp`.
 
 ## Quantitative Realizability
 
