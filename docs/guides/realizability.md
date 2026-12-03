@@ -536,7 +536,12 @@ program by one equal at every input, and `IsPolyRealizableBy.antitone` restricts
 answers.
 
 The loops of `PolyRun` make the call `tick` between iterations, which a user's program does not
-make. [`Realizability/Silent`](../../PolyFun/Realizability/Silent.lean) puts that call on the
+make. Their rules `IsPolyRealizableBy.foldlM` and `findSomeM?`, in
+[`Realizability/Loop/List`](../../PolyFun/Realizability/Loop/List.lean), and
+`IsPolyRealizableBy.iterate`, in
+[`Realizability/Loop/Iterate`](../../PolyFun/Realizability/Loop/Iterate.lean), are stated on the
+program with these calls, and take the step on a tuple of its arguments.
+[`Realizability/Silent`](../../PolyFun/Realizability/Silent.lean) puts the call `tick` on the
 silent summand `PFunctor.y`. `IsPolyRealizableWithSilent C bd allows program` says that a program
 over `p + y` with a polynomial run erases to `program` under `Handler.eraseSilent p`, with every
 answer allowed at the silent position (`allowsWithSilent`). The rules for `pure`, `<$>`, a change

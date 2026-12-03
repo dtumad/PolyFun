@@ -144,8 +144,8 @@ section Combinators
 -/
 theorem isPolyRealizableWithSilent_ofFn [C.IsPolySize] {f : α → β}
     (hf : C.Hom bd.input bd.out f) :
-    IsPolyRealizableWithSilent C bd allows fun input => FreeM.pure (f input) :=
-  ⟨fun input => FreeM.pure (f input), isPolyRealizableBy_ofFn hf, fun _ => rfl⟩
+    IsPolyRealizableWithSilent C bd allows fun input => pure (f input) :=
+  ⟨fun input => pure (f input), isPolyRealizableBy_ofFn hf, fun _ => rfl⟩
 
 namespace IsPolyRealizableWithSilent
 

@@ -20,10 +20,11 @@ whose positions and answers are natural numbers:
   notation. Restricting the allowed answers keeps it (`IsPolyRealizableBy.antitone`);
 - the search over the input list for the first element whose call has a nonzero answer, with no
   call between iterations, has a polynomial run with silent calls by
-  `IsPolyRealizableWithSilent.findSomeM?`. Its step comes from a polynomial run over the interface
-  along `Lens.inl` (`IsPolyRealizableWithSilent.of_isPolyRealizableBy`). The positions of
-  `counter + y` have as size their number, or zero at the silent position, and so do the answer
-  indices.
+  `IsPolyRealizableWithSilent.findSomeM?`. Its step reads the element from the loop state by
+  `IsPolyRealizableBy.precomp` and comes from a polynomial run over the interface along `Lens.inl`
+  (`IsPolyRealizableWithSilent.of_isPolyRealizableBy`). The positions of `counter + y` have as
+  size their number, or zero at the silent position. The answer indices have as size the sum of
+  the position and the answer, or zero at the silent one.
 
 These checks fail if a rule stops unifying with the binds of a program in `do` notation, if a rule
 gains a hypothesis that this class cannot meet together with the others, or if the search rule
@@ -133,7 +134,7 @@ example : IsPolyRealizableWithSilent polySize (bdSilent.withOut (HasOption.optio
   refine IsPolyRealizableWithSilent.findSomeM? (bd := bdSilent) (list := id) listRep hfound ?_
     (isPolyBounded_const (C := sizes) _ 0) (htagSilent _ _) (polySize.id_mem _)
   exact IsPolyRealizableWithSilent.of_isPolyRealizableBy
-    ⟨findStepRun.precomp (HasProd.snd_mem (C := polySize) listSize id),
-      PolyRun.implements_precomp _ _ implements_findStepRun⟩ (hinl _ _)
+    (IsPolyRealizableBy.precomp ⟨findStepRun, implements_findStepRun⟩
+      (HasProd.snd_mem (C := polySize) listSize id)) (hinl _ _)
 
 end PFunctor.DerivationTest

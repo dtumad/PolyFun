@@ -527,7 +527,7 @@ variable [DecidableEq p.A] {program : α → FreeM p β}
 
 /-- A program that returns the value of an admissible map has a polynomial run, `PolyRun.ofFn`. -/
 theorem isPolyRealizableBy_ofFn [C.IsPolySize] {f : α → β} (hf : C.Hom bd.input bd.out f) :
-    IsPolyRealizableBy C bd allows fun input => FreeM.pure (f input) :=
+    IsPolyRealizableBy C bd allows fun input => pure (f input) :=
   ⟨PolyRun.ofFn hf, PolyRun.implements_ofFn hf⟩
 
 /-- Mapping the result of a program by an admissible map keeps a polynomial run,

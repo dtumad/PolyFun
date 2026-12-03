@@ -96,6 +96,8 @@ answers must always exist.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.congr`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.antitone`: polynomial realizability depends
   on the program only through its values, and survives restricting the allowed answers.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.isRealizableBy`: a program with a
+  polynomial run is realizable.
 -/
 
 @[expose] public section

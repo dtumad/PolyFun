@@ -24,7 +24,9 @@ cases `C`, `linear`, `selfMonomial`, `purePower` (`y^ B`) and `y` as reducible a
 constants `0` and `1`, the sum `P + Q` through `PFunctor.add`, the product `P * Q` through
 `PFunctor.prod`, and the extensionality lemma `PFunctor.ext`. This module adds the head and child
 equations of the abbreviations, the direction equations `add_B_inl` and `add_B_inr` of `P + Q`,
-and the position instances `IsEmpty (A 0)` and `Unique (A 1)` at every child universe.
+and the position instances `IsEmpty (A 0)` and `Unique (A 1)` at every child universe. Positions
+of `P + Q` and of `PFunctor.sigma F` have decidable equality when the positions of the summands, and
+the index type of `F`, do (`PFunctor.instDecidableEqAddA`, `PFunctor.sigma.instDecidableEqA`).
 
 ## Main definitions
 
