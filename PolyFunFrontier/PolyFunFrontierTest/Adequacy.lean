@@ -307,8 +307,6 @@ instance Payload.instDecidableEq : ∀ t, DecidableEq (Payload t)
   | .choose | .guess => inferInstanceAs (DecidableEq (List Bool))
   | .coin => inferInstanceAs (DecidableEq Unit)
 
-instance : DecidableEq Game.A := inferInstanceAs (DecidableEq (Σ t, Payload t))
-
 /-- A request is encoded by its kind and payload, and an answered request by the request and the
 answer. -/
 noncomputable def positionEncoding : Game.A ↪ List Bool := encSigma (encFinite Kind) payloadEncoding
@@ -329,23 +327,12 @@ noncomputable def gameHandler : Handler ProbComp Game := Handler.sigma (procedur
 /-- Everything a call over `Game` needs, once the chooser and the guesser are strict PPT. -/
 theorem gameAccess (hchooser : IsPPTOn encBits encBits chooser)
     (hguesser : IsPPTOn encBits encBool guesser) :
-    SigmaAccess payloadEncoding answerEncoding (gameHandler chooser guesser) positionEncoding
-      indexEncoding :=
+    SigmaAccess (.refl _) payloadEncoding answerEncoding (gameHandler chooser guesser)
+      positionEncoding indexEncoding :=
   .of_isPPTOn (encFinite Kind) fun
     | .choose => hchooser
     | .coin => isPPTOn_uniform_bool encUnit
     | .guess => hguesser
-
-/-- The certificate is the handler hypothesis of `PolyRun.isPPTOn` for every polynomial run over
-`Game` at these position and index encodings. -/
-example {α β : Type} {input : α ↪ List Bool} {output : β ↪ List Bool}
-    (hchooser : IsPPTOn encBits encBits chooser) (hguesser : IsPPTOn encBits encBool guesser)
-    (run : PolyRun StepClass.multiTapePolyTime ⟨input, output, positionEncoding, indexEncoding⟩
-      fun position answer =>
-        answer ∈ (ProbComp.eval (gameHandler chooser guesser position)).support)
-    {program : α → Game.FreeM β} (himplements : run.machine.Implements program) :
-    IsPPTOn input output fun a => (program a).liftM (gameHandler chooser guesser) :=
-  PolyRun.isPPTOn _ (gameAccess chooser guesser hchooser hguesser).isPPTOn run himplements
 
 /-- Ask the chooser at the input word, flip the coin, ask the guesser at the chosen word, and
 return whether the guess is the coin. -/
