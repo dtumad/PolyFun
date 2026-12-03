@@ -534,7 +534,7 @@ theorem isPolyRealizableBy_ofFn [C.IsPolySize] {f : α → β} (hf : C.Hom bd.in
 `PolyRun.mapResult`. -/
 theorem IsPolyRealizableBy.mapResult (h : IsPolyRealizableBy C bd allows program) {γ : Type u}
     {outRep : C.Str γ} {g : β → γ} (hg : C.Hom bd.out outRep g) :
-    IsPolyRealizableBy C (bd.withOut outRep) allows fun input => FreeM.map g (program input) :=
+    IsPolyRealizableBy C (bd.withOut outRep) allows fun input => g <$> program input :=
   let ⟨R, hR⟩ := h
   ⟨R.mapResult hg, R.implements_mapResult hg hR⟩
 
@@ -556,17 +556,17 @@ theorem isPolyRealizableBy_call [C.IsDistributive] [C.IsPolySize] {query : α �
       ∀ input direction, allows (query input) direction →
         HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input) :
     IsPolyRealizableBy C bd allows fun input =>
-      (FreeM.lift (query input)).bind fun direction =>
-        FreeM.pure (answer (input, ⟨query input, direction⟩)) :=
+      FreeM.lift (query input) >>= fun direction =>
+        pure (answer (input, ⟨query input, direction⟩)) :=
   ⟨PolyRun.call hquery hanswer htag out_le, PolyRun.implements_call hquery hanswer htag out_le⟩
 
-/-- A bind whose continuation reads the result paired with the input, `(value, input)`, has a
-polynomial run when both parts have one, `PolyRun.seqCompWithInput`. -/
+/-- A bind whose continuation reads the input has a polynomial run when both parts have one,
+`PolyRun.seqCompWithInput`. The continuation runs on the result paired with the input,
+`(value, input)`. -/
 theorem IsPolyRealizableBy.bindWith [C.IsDistributive] [C.IsPolySize] {γ : Type u}
-    {outRep : C.Str γ} {next : β × α → FreeM p γ} (h₁ : IsPolyRealizableBy C bd allows program)
-    (h₂ : IsPolyRealizableBy C (bd.strongMid outRep) allows next) :
-    IsPolyRealizableBy C (bd.withOut outRep) allows fun input =>
-      (program input).bind fun value => next (value, input) :=
+    {outRep : C.Str γ} {next : α → β → FreeM p γ} (h₁ : IsPolyRealizableBy C bd allows program)
+    (h₂ : IsPolyRealizableBy C (bd.strongMid outRep) allows fun pair => next pair.2 pair.1) :
+    IsPolyRealizableBy C (bd.withOut outRep) allows fun input => program input >>= next input :=
   let ⟨R₁, hR₁⟩ := h₁
   let ⟨R₂, hR₂⟩ := h₂
   ⟨R₁.seqCompWithInput R₂, R₁.implements_seqCompWithInput R₂ hR₁ hR₂⟩

@@ -289,22 +289,23 @@ include hfst
 with silent calls, has a polynomial run with silent calls. The invariant is that of
 `IsPolyRealizableWithSilent.foldlM`. -/
 theorem foldlM_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
-    {step : α × β × ε → FreeM p β}
+    {step : α → β → ε → FreeM p β}
     (hstep : IsPolyRealizableWithSilent multiTapePolyTime
-      (bd.withInput (encPair bd.input (encPair bd.out elemEnc))).withSilent allows step)
+      (bd.withInput (encPair bd.input (encPair bd.out elemEnc))).withSilent allows
+        fun x ↦ step x.1 x.2.1 x.2.2)
     {init : α → β} (hinit : ComputableInPolyTime init bd.input bd.out) {list : α → List ε}
     (hlist : ComputableInPolyTime list bd.input (encList elemEnc))
     (invariant : α → β → List ε → Prop)
     (invariant_init : ∀ input, invariant input (init input) (list input))
     (invariant_step : ∀ input acc head tail, head :: tail <:+ list input →
       invariant input acc (head :: tail) →
-        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, acc, head))
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step input acc head)
           fun acc' ↦ invariant input acc' tail)
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
       ∀ input acc rest, rest <:+ list input → invariant input acc rest →
         HasSize.size bd.out acc ≤ bound input) :
     IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent allows fun input ↦
-      (list input).foldlM (fun acc head ↦ step (input, acc, head)) (init input) :=
+      (list input).foldlM (step input) (init input) :=
   IsPolyRealizableWithSilent.foldlM (bd := bd.withSilent) (isListRep_encList elemEnc) hstep
     (.const _) (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst))
     hinit hlist invariant invariant_init invariant_step invariant_le
@@ -312,33 +313,34 @@ theorem foldlM_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
 /-- A monadic search over a list in Frontier's list encoding, whose step has a polynomial run with
 silent calls, has a polynomial run with silent calls. -/
 theorem findSomeM?_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
-    {step : α × ε → FreeM p (Option β)}
+    {step : α → ε → FreeM p (Option β)}
     (hstep : IsPolyRealizableWithSilent multiTapePolyTime
-      ((bd.withInput (encPair bd.input elemEnc)).withOut (encOption bd.out)).withSilent allows step)
+      ((bd.withInput (encPair bd.input elemEnc)).withOut (encOption bd.out)).withSilent allows
+        fun x ↦ step x.1 x.2)
     {list : α → List ε} (hlist : ComputableInPolyTime list bd.input (encList elemEnc)) :
     IsPolyRealizableWithSilent multiTapePolyTime (bd.withOut (encOption bd.out)).withSilent allows
-      fun input ↦ (list input).findSomeM? fun head ↦ step (input, head) :=
+      fun input ↦ (list input).findSomeM? (step input) :=
   IsPolyRealizableWithSilent.findSomeM? (bd := bd.withSilent) (isListRep_encList elemEnc)
     (optionCases_mem_multiTapePolyTime bd.out) hstep (.const _)
     (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst)) hlist
 
 /-- A step with a polynomial run with silent calls, repeated a number of times in unary, has a
 polynomial run with silent calls. The invariant is that of `IsPolyRealizableWithSilent.iterate`. -/
-theorem iterate_multiTapePolyTime {step : α × β → FreeM p β}
+theorem iterate_multiTapePolyTime {step : α → β → FreeM p β}
     (hstep : IsPolyRealizableWithSilent multiTapePolyTime
-      (bd.withInput (encPair bd.input bd.out)).withSilent allows step)
+      (bd.withInput (encPair bd.input bd.out)).withSilent allows fun x ↦ step x.1 x.2)
     {count : α → ℕ} (hcount : ComputableInPolyTime count bd.input encUnary) {init : α → β}
     (hinit : ComputableInPolyTime init bd.input bd.out) (invariant : α → β → ℕ → Prop)
     (invariant_init : ∀ input, invariant input (init input) (count input))
     (invariant_step : ∀ input value left, left + 1 ≤ count input →
       invariant input value (left + 1) →
-        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, value)) fun value' ↦
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step input value) fun value' ↦
           invariant input value' left)
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
       ∀ input value left, left ≤ count input → invariant input value left →
         HasSize.size bd.out value ≤ bound input) :
     IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent allows fun input ↦
-      Nat.iterateM (count input) (fun value ↦ step (input, value)) (init input) :=
+      Nat.iterateM (count input) (step input) (init input) :=
   IsPolyRealizableWithSilent.iterate (bd := bd.withSilent) isNatRep_encUnary hstep (.const _)
     (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst)) hcount hinit
     invariant invariant_init invariant_step invariant_le

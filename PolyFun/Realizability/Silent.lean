@@ -152,11 +152,10 @@ namespace IsPolyRealizableWithSilent
 -/
 theorem mapResult (h : IsPolyRealizableWithSilent C bd allows program) {γ : Type u}
     {outRep : C.Str γ} {g : β → γ} (hg : C.Hom bd.out outRep g) :
-    IsPolyRealizableWithSilent C (bd.withOut outRep) allows fun input =>
-      FreeM.map g (program input) :=
+    IsPolyRealizableWithSilent C (bd.withOut outRep) allows fun input => g <$> program input :=
   let ⟨ticked, hticked, herase⟩ := h
-  ⟨fun input => FreeM.map g (ticked input), hticked.mapResult hg, fun input => by
-    simp only [FreeM.map_eq_map, FreeM.liftM_map, herase]⟩
+  ⟨fun input => g <$> ticked input, hticked.mapResult hg, fun input => by
+    simp only [FreeM.liftM_map, herase]⟩
 
 /-- Running a program at an admissible map of the input keeps a polynomial run with silent calls.
 -/
@@ -166,18 +165,19 @@ theorem precomp [C.IsPolySize] (h : IsPolyRealizableWithSilent C bd allows progr
   let ⟨ticked, hticked, herase⟩ := h
   ⟨fun input => ticked (f input), hticked.precomp hf, fun input => herase (f input)⟩
 
-/-- A bind whose continuation reads the result paired with the input, `(value, input)`, has a
-polynomial run with silent calls when both parts have one. -/
+/-- A bind whose continuation reads the input has a polynomial run with silent calls when both
+parts have one. The continuation runs on the result paired with the input, `(value, input)`. -/
 theorem bindWith [C.IsDistributive] [C.IsPolySize] {γ : Type u} {outRep : C.Str γ}
-    {next : β × α → FreeM p γ} (h₁ : IsPolyRealizableWithSilent C bd allows program)
-    (h₂ : IsPolyRealizableWithSilent C (bd.strongMid outRep) allows next) :
+    {next : α → β → FreeM p γ} (h₁ : IsPolyRealizableWithSilent C bd allows program)
+    (h₂ : IsPolyRealizableWithSilent C (bd.strongMid outRep) allows fun pair =>
+      next pair.2 pair.1) :
     IsPolyRealizableWithSilent C (bd.withOut outRep) allows fun input =>
-      (program input).bind fun value => next (value, input) :=
+      program input >>= next input :=
   let ⟨ticked₁, hticked₁, herase₁⟩ := h₁
   let ⟨ticked₂, hticked₂, herase₂⟩ := h₂
-  ⟨fun input => (ticked₁ input).bind fun value => ticked₂ (value, input),
-    hticked₁.bindWith hticked₂, fun input => by
-      simp only [FreeM.bind_eq_bind, FreeM.liftM_bind, herase₁, herase₂]⟩
+  ⟨fun input => ticked₁ input >>= fun value => ticked₂ (value, input),
+    hticked₁.bindWith (next := fun input value => ticked₂ (value, input)) hticked₂, fun input => by
+      simp only [FreeM.liftM_bind, herase₁, herase₂]⟩
 
 /-- Case analysis on an admissible sum-valued test of the input has a polynomial run with silent
 calls when both branches have one. -/
@@ -214,9 +214,9 @@ namespace IsPolyRealizableWithSilent
 silent calls, has a polynomial run with silent calls. The run makes the silent call after each step,
 which `htick` names at the loop state. The invariant is that of `PolyRun.foldlM`, stated on the
 step with the answers that `allows` admits. -/
-theorem foldlM (hrep : IsListRep elemRep listRep) {step : α × β × ε → FreeM p β}
+theorem foldlM (hrep : IsListRep elemRep listRep) {step : α → β → ε → FreeM p β}
     (hstep : IsPolyRealizableWithSilent C (bd.withInput (P.prod bd.input (P.prod bd.out elemRep)))
-      allows step)
+      allows fun x ↦ step x.1 x.2.1 x.2.2)
     (htick : C.Hom (P.prod bd.input (P.prod bd.out listRep)) bd.pos
       fun _ ↦ (.inr PUnit.unit : (p + y.{u, u}).A))
     (htag : (Lens.id (p + y.{u, u})).IsAdmissible C bd bd.pos bd.idx) {init : α → β}
@@ -225,13 +225,13 @@ theorem foldlM (hrep : IsListRep elemRep listRep) {step : α × β × ε → Fre
     (invariant_init : ∀ input, invariant input (init input) (list input))
     (invariant_step : ∀ input acc head tail, head :: tail <:+ list input →
       invariant input acc (head :: tail) →
-        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, acc, head))
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step input acc head)
           fun acc' ↦ invariant input acc' tail)
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
       ∀ input acc rest, rest <:+ list input → invariant input acc rest →
         HasSize.size bd.out acc ≤ bound input) :
     IsPolyRealizableWithSilent C bd allows fun input ↦
-      (list input).foldlM (fun acc head ↦ step (input, acc, head)) (init input) :=
+      (list input).foldlM (step input) (init input) :=
   let ⟨ticked, hticked, herase⟩ := hstep
   ⟨_, hticked.foldlM hrep htick htag hinit hlist invariant invariant_init
     (fun input acc head tail hsuffix hinv =>
@@ -248,15 +248,15 @@ polynomial run with silent calls. The run makes the silent call after each step 
 theorem findSomeM? (hrep : IsListRep elemRep listRep)
     (hfound : C.Hom (O.option bd.out) (S.sum (O.option bd.out) bd.out)
       fun found ↦ found.elim (Sum.inl found) Sum.inr)
-    {step : α × ε → FreeM p (Option β)}
+    {step : α → ε → FreeM p (Option β)}
     (hstep : IsPolyRealizableWithSilent C ((bd.withInput (P.prod bd.input elemRep)).withOut
-      (O.option bd.out)) allows step)
+      (O.option bd.out)) allows fun x ↦ step x.1 x.2)
     (htick : C.Hom (P.prod bd.input listRep) bd.pos
       fun _ ↦ (.inr PUnit.unit : (p + y.{u, u}).A))
     (htag : (Lens.id (p + y.{u, u})).IsAdmissible C (bd.withOut (O.option bd.out)) bd.pos bd.idx)
     {list : α → List ε} (hlist : C.Hom bd.input listRep list) :
     IsPolyRealizableWithSilent C (bd.withOut (O.option bd.out)) allows fun input ↦
-      (list input).findSomeM? fun head ↦ step (input, head) :=
+      (list input).findSomeM? (step input) :=
   let ⟨ticked, hticked, herase⟩ := hstep
   ⟨_, hticked.findSomeM? hrep hfound htick htag hlist, fun input => by
     rw [Handler.liftM_eraseSilent_findSomeM?]
@@ -280,8 +280,9 @@ variable {p : PFunctor.{0, 0}} {α β : Type} {C : StepClass.{0, v}} [P : C.HasP
 `init input`, has a polynomial run with silent calls. The run makes the silent call after each
 step, which `htick` names at the loop state. The invariant is that of `PolyRun.iterate`, stated on
 the step with the answers that `allows` admits. -/
-theorem IsPolyRealizableWithSilent.iterate (hrep : IsNatRep natRep) {step : α × β → FreeM p β}
-    (hstep : IsPolyRealizableWithSilent C (bd.withInput (P.prod bd.input bd.out)) allows step)
+theorem IsPolyRealizableWithSilent.iterate (hrep : IsNatRep natRep) {step : α → β → FreeM p β}
+    (hstep : IsPolyRealizableWithSilent C (bd.withInput (P.prod bd.input bd.out)) allows
+      fun x ↦ step x.1 x.2)
     (htick : C.Hom (P.prod bd.input (P.prod natRep bd.out)) bd.pos
       fun _ ↦ (.inr PUnit.unit : (p + y.{0, 0}).A))
     (htag : (Lens.id (p + y.{0, 0})).IsAdmissible C bd bd.pos bd.idx) {count : α → ℕ}
@@ -290,13 +291,13 @@ theorem IsPolyRealizableWithSilent.iterate (hrep : IsNatRep natRep) {step : α �
     (invariant_init : ∀ input, invariant input (init input) (count input))
     (invariant_step : ∀ input value left, left + 1 ≤ count input →
       invariant input value (left + 1) →
-        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, value)) fun value' ↦
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step input value) fun value' ↦
           invariant input value' left)
     (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
       ∀ input value left, left ≤ count input → invariant input value left →
         HasSize.size bd.out value ≤ bound input) :
     IsPolyRealizableWithSilent C bd allows fun input ↦
-      Nat.iterateM (count input) (fun value ↦ step (input, value)) (init input) :=
+      Nat.iterateM (count input) (step input) (init input) :=
   let ⟨ticked, hticked, herase⟩ := hstep
   ⟨_, hticked.iterate hrep htick htag hcount hinit invariant invariant_init
     (fun input value left hleft hinv =>

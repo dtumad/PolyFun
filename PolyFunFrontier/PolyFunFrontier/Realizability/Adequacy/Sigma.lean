@@ -337,16 +337,16 @@ the answers the handler can give. -/
 theorem isPolyRealizableBy_handledCall :
     IsPolyRealizableBy multiTapePolyTime bd
       (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) fun input =>
-        (FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input)))).bind fun answer =>
-          FreeM.pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) :=
+        FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input))) >>= fun answer =>
+          pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) :=
   ⟨PolyRun.handledCall access t hpayload hg, PolyRun.implements_handledCall access t hpayload hg⟩
 
 /-- A call of kind `t` is a step of a derivation with silent calls, at the silent encodings. -/
 theorem isPolyRealizableWithSilent_handledCall :
     IsPolyRealizableWithSilent multiTapePolyTime bd.withSilent
       (fun position answer => answer ∈ (ProbComp.eval (handler position)).support) fun input =>
-        (FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input)))).bind fun answer =>
-          FreeM.pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) :=
+        FreeM.lift (P := P) (e.equivA (sigma.mk t (payload input))) >>= fun answer =>
+          pure (g (input, (e.equivB (sigma.mk t (payload input))).symm answer)) :=
   (isPolyRealizableBy_handledCall access t hpayload hg).withSilent access.position
 
 end HandledCall
