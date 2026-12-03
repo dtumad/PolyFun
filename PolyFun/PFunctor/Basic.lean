@@ -40,7 +40,8 @@ and the position instances `IsEmpty (A 0)` and `Unique (A 1)` at every child uni
   finite, every direction type is inhabited, and positions and directions have decidable
   equality.
 * `PFunctor.Equiv`: an equivalence `P ≃ₚ Q` of positions with an equivalence of directions at
-  each position, with `PFunctor.Equiv.refl`, `PFunctor.Equiv.symm` and `PFunctor.Equiv.trans`.
+  each position, with `PFunctor.Equiv.refl`, `PFunctor.Equiv.symm` and `PFunctor.Equiv.trans`, and
+  the equivalence `PFunctor.Equiv.idxEquiv` of answer indices.
 * `PFunctor.Lens`: a map of polynomial functors that sends positions forward and directions
   backward, written `toFunA ⇆ toFunB`.
 * `PFunctor.Chart`: a map of polynomial functors that sends positions and directions forward,
@@ -405,6 +406,33 @@ def cast {P Q : PFunctor.{uA, uB}} (hA : P.A = Q.A) (hB : ∀ a, P.B a = Q.B (ca
 theorem symm_equivA_comp_equivA {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
     (e : P ≃ₚ Q) : e.symm.equivA ∘ e.equivA = id := by
   simp [Equiv.symm]
+
+/-- An equivalence of polynomial functors is an equivalence of their answer indices: a position
+with an answer goes to the image position with the image answer. -/
+def idxEquiv {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q) : P.Idx ≃ Q.Idx :=
+  _root_.Equiv.sigmaCongr e.equivA e.equivB
+
+@[simp] theorem idxEquiv_apply {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q)
+    (index : P.Idx) : e.idxEquiv index = ⟨e.equivA index.1, e.equivB index.1 index.2⟩ := rfl
+
+/-- The answer index at an image position is the image of the answer index at the position, with
+the answer pulled back. -/
+theorem idxEquiv_symm_mk {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q)
+    (position : P.A) (answer : Q.B (e.equivA position)) :
+    e.idxEquiv.symm ⟨e.equivA position, answer⟩ = ⟨position, (e.equivB position).symm answer⟩ :=
+  e.idxEquiv.symm_apply_eq.mpr <| congrArg (fun answer => (⟨e.equivA position, answer⟩ : Q.Idx))
+    ((e.equivB position).apply_symm_apply answer).symm
+
+/-- The position of the answer index that an equivalence pulls back is the pulled-back
+position. -/
+@[simp] theorem idxEquiv_symm_apply_fst {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}}
+    (e : P ≃ₚ Q) (index : Q.Idx) : (e.idxEquiv.symm index).1 = e.equivA.symm index.1 := by
+  obtain ⟨index, rfl⟩ := e.idxEquiv.surjective index
+  rw [e.idxEquiv.symm_apply_apply]
+  exact (e.equivA.symm_apply_apply index.1).symm
+
+@[simp] theorem idxEquiv_refl (P : PFunctor.{uA, uB}) :
+    (Equiv.refl P).idxEquiv = _root_.Equiv.refl P.Idx := rfl
 
 /-- Rewrite a dependent `Eq.rec` with identity to a cast on the argument. -/
 lemma eqRec_id_apply {α : Sort u} {β : α → Sort v}
