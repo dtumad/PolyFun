@@ -99,8 +99,7 @@ theorem liftM_sum_silent [Monad m] [LawfulMonad m] (handler : Handler m P) {α :
 theorem liftM_eraseSilent_bind_tick {α : Type u} (x : FreeM (P + y.{uA, u}) α) :
     (x.bind fun value => (FreeM.lift (P := P + y.{uA, u}) (.inr PUnit.unit)).bind fun _ =>
       FreeM.pure value).liftM (eraseSilent P) = x.liftM (eraseSilent P) := by
-  simp only [FreeM.bind_eq_bind, FreeM.liftM_bind, FreeM.liftM_lift, eraseSilent_inr,
-    FreeM.liftM_pure]
+  simp only [FreeM.bind_eq_bind, FreeM.liftM_bind, FreeM.liftM_lift]
   exact (congrArg _ (funext fun _ => pure_bind _ _)).trans (bind_pure _)
 
 /-- Erasing a monadic left fold whose steps each end with a silent call runs the erased steps. -/
@@ -128,8 +127,7 @@ theorem liftM_eraseSilent_findSomeM? {β : Type u} {ε : Type u}
   refine (congrArg _ (funext fun found => ?_)).trans (bind_pure _)
   cases found with
   | none =>
-      simp only [Option.elim_none, FreeM.bind_eq_bind, FreeM.liftM_bind, FreeM.liftM_lift,
-        eraseSilent_inr, FreeM.liftM_pure]
+      simp only [Option.elim_none, FreeM.liftM_bind, FreeM.liftM_lift]
       exact pure_bind _ _
   | some value => rfl
 

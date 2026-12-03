@@ -98,6 +98,7 @@ theorem wpFold_demonicUnder_allowsWithSilent (allows : ∀ position, p.B positio
   rw [hspec]
 
 variable (C : StepClass.{u, v}) [P : C.HasProd] [S : C.HasSum] [O : C.HasOption] [C.HasSize]
+  [DecidableEq p.A]
 
 /-- `program` has a polynomial run with silent calls: some program over `p + y` that has a
 polynomial run, under the answers of `allowsWithSilent allows`, erases to `program`. The boundary
@@ -123,13 +124,13 @@ theorem congr (h : IsPolyRealizableWithSilent C bd allows program)
 
 /-- A polynomial run over `p` gives one with silent calls, relabelled along `Lens.inl`. The lens is
 admissible at the representations of the positions and answer indices of `p + y`. -/
-theorem of_isPolyRealizableBy [DecidableEq p.A] {bd : Boundary C p α β}
+theorem of_isPolyRealizableBy {bd : Boundary C p α β}
     {posRep : C.Str (p + y.{u, u}).A} {idxRep : C.Str (p + y.{u, u}).Idx}
     (h : IsPolyRealizableBy C bd allows program)
     (hlens : (Lens.inl (P := p) (Q := y.{u, u})).IsAdmissible C bd posRep idxRep) :
     IsPolyRealizableWithSilent C (bd.withInterface posRep idxRep) allows program :=
   ⟨fun input => (program input).mapLens Lens.inl,
-    h.wrap hlens fun _ _ hdirection => hdirection,
+    h.wrap (allowsQ := allowsWithSilent allows) hlens fun _ _ hdirection => hdirection,
     fun input => Handler.liftM_mapLens_inl_eraseSilent (program input)⟩
 
 end IsPolyRealizableWithSilent
@@ -137,8 +138,6 @@ end IsPolyRealizableWithSilent
 /-! ## The combinators -/
 
 section Combinators
-
-variable [DecidableEq p.A]
 
 /-- A program that returns the value of an admissible map has a polynomial run with silent calls.
 -/
@@ -157,8 +156,7 @@ theorem mapResult (h : IsPolyRealizableWithSilent C bd allows program) {γ : Typ
       FreeM.map g (program input) :=
   let ⟨ticked, hticked, herase⟩ := h
   ⟨fun input => FreeM.map g (ticked input), hticked.mapResult hg, fun input => by
-    rw [← herase input]
-    exact FreeM.liftM_map g _ (ticked input)⟩
+    simp only [FreeM.map_eq_map, FreeM.liftM_map, herase]⟩
 
 /-- Running a program at an admissible map of the input keeps a polynomial run with silent calls.
 -/
@@ -194,6 +192,7 @@ theorem branch [C.IsDistributive] [C.IsPolySize] {γ δ : Type u} {inputRep : C.
   let ⟨ticked₂, hticked₂, herase₂⟩ := h₂
   ⟨fun input => Sum.elim ticked₁ ticked₂ (test input), hticked₁.branch hticked₂ htest,
     fun input => by
+      dsimp only
       cases test input with
       | inl value => exact herase₁ value
       | inr value => exact herase₂ value⟩
@@ -206,7 +205,7 @@ end Combinators
 
 section List
 
-variable [C.IsDistributive] [C.IsPolySize] [DecidableEq p.A] {ε : Type u} {elemRep : C.Str ε}
+variable [C.IsDistributive] [C.IsPolySize] {ε : Type u} {elemRep : C.Str ε}
   {listRep : C.Str (List ε)}
 
 namespace IsPolyRealizableWithSilent
