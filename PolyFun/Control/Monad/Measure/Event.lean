@@ -74,7 +74,7 @@ universe u v
 open scoped Classical in
 /-- `propInd P` is `1` if `P` holds and `0` otherwise. Its weakest precondition in the expectation
 reading of a measure semantics is an event probability (`ExpectationWP.prEvent_eq_wp`). -/
-noncomputable def propInd (P : Prop) : ℝ≥0∞ := if P then 1 else 0
+@[expose] noncomputable def propInd (P : Prop) : ℝ≥0∞ := if P then 1 else 0
 
 @[simp] theorem propInd_true : propInd True = 1 := ite_eq_left trivial
 
