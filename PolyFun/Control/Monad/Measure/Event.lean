@@ -18,14 +18,14 @@ import Mathlib.MeasureTheory.Integral.Lebesgue.Sub
 
 `prEvent mx` is the probability that `mx : m Prop` returns a true proposition. It is the weakest
 precondition of the indicator `propInd` in the expectation reading of a lawful measure semantics,
-`MAlgOrdered.toWPMonad` over `ExpectationWP.algebra` (`prEvent_eq_wp`), so core's `vcgen` steps an
-event as it steps any other weakest precondition. `prEvent_def` shows that it is the mass the
-successful-output measure of `mx` puts on `True`. A semantics without the bind law, such as free
-programs over continuous answers, has no event probabilities, but still measures `{True}`. An
-event `p` of the outputs of `mx : m α` is the computation `p <$> mx`, so its probability is
-`prEvent (p <$> mx)`. The event laws below are stated in this form. Over monads where
-`p <$> mx` finds its functor through `Alternative`, such as `OptionT m`, the event laws write the
-map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
+`MAlgOrdered.toWPMonad` over `ExpectationWP.algebra` (`ExpectationWP.prEvent_eq_wp`), so core's
+`vcgen` steps an event as it steps any other weakest precondition. `prEvent_def` shows that it is
+the mass the successful-output measure of `mx` puts on `True`. A semantics without the bind law,
+such as free programs over continuous answers, has no event probabilities, but still measures
+`{True}`. An event `p` of the outputs of `mx : m α` is the computation `p <$> mx`, so its
+probability is `prEvent (p <$> mx)`. The event laws below are stated in this form. Over monads
+where `p <$> mx` finds its functor through `Alternative`, such as `OptionT m`, the event laws write
+the map as `p <$>ₘ mx`, a scoped notation that names the monad's functor
 (`open scoped EvalDistSemantics`).
 
 `prFail mx` measures missing mass after erasing the outputs of `mx` to `PUnit`. This defect
@@ -45,7 +45,8 @@ The equations below identify an event with the measure of a set when the event i
 
 ## Main statements
 
-* `prEvent_eq_wp`: an event probability is the weakest precondition of the indicator.
+* `ExpectationWP.prEvent_eq_wp`: an event probability is the weakest precondition of the
+  indicator.
 * `prEvent_def`: an event probability is the mass the output measure puts on `True`.
 * `prEvent_eq_evalDist`: for a measurable predicate `p`, the probability of the event
   `p <$> mx` is the measure of `{x | p x}` under `evalDist mx`.
@@ -72,7 +73,7 @@ universe u v
 
 open scoped Classical in
 /-- `propInd P` is `1` if `P` holds and `0` otherwise. Its weakest precondition in the expectation
-reading of a measure semantics is an event probability (`prEvent_eq_wp`). -/
+reading of a measure semantics is an event probability (`ExpectationWP.prEvent_eq_wp`). -/
 noncomputable def propInd (P : Prop) : ℝ≥0∞ := if P then 1 else 0
 
 @[simp] theorem propInd_true : propInd True = 1 := ite_eq_left trivial
@@ -124,8 +125,8 @@ noncomputable def prEvent {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalD
 
 /-- An event probability is the weakest precondition of the indicator in the expectation reading
 of the measure semantics. -/
-theorem prEvent_eq_wp {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
-    [LawfulEvalDistSemantics m] (mx : m Prop) :
+theorem ExpectationWP.prEvent_eq_wp {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] (mx : m Prop) :
     prEvent mx =
       letI := ExpectationWP.algebra m
       letI := MAlgOrdered.toWPMonad (m := m) (l := ℝ≥0∞)
@@ -137,7 +138,7 @@ theorem prEvent_def {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSem
     [LawfulEvalDistSemantics m] (mx : m Prop) :
     prEvent mx = evalDist mx {True} := by
   let := ExpectationWP.algebra m
-  rw [prEvent_eq_wp, MAlgOrdered.toWPMonad_wp,
+  rw [ExpectationWP.prEvent_eq_wp, MAlgOrdered.toWPMonad_wp,
     ExpectationWP.algebra_μ_bind_pure mx Measurable.of_discrete]
   simp only [propInd_eq_indicator]
   exact lintegral_indicator_one (measurableSet_singleton True)
