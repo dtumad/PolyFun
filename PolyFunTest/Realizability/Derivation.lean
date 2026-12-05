@@ -22,9 +22,9 @@ whose positions and answers are natural numbers, each program has a polynomial r
   input and an answer the first call can return. Restricting the allowed answers keeps the run
   (`IsPolyRealizableOn.mono_allows`);
 - the call `n` whose only allowed answer is `0`, followed by `n` doublings of the answer, has a
-  polynomial run by `IsPolyRealizableOn.bindWith` and `IsPolyRealizableOn.iterate`. The loop's
-  invariant, that the value is `0`, holds at the start only on the domain that `bindWith` asks
-  for;
+  polynomial run by `IsPolyRealizableOn.bindWith` and `IsPolyRealizableOn.iterate_of_le_size`.
+  The loop's invariant, that the value is `0`, holds at the start only on the domain that
+  `bindWith` asks for;
 - the search over the input list for the first element whose call has a nonzero answer, with no
   call between iterations, has a polynomial run with silent calls by
   `IsPolyRealizableWithSilentOn.findSomeM?`. Its step reads the element from the loop state by
@@ -34,13 +34,17 @@ whose positions and answers are natural numbers, each program has a polynomial r
   the position and the answer, or zero at the silent one;
 - the call whose only allowed answer is `0`, followed by doublings with no call between them, has
   a polynomial run with silent calls by `IsPolyRealizableWithSilentOn.bindWith` and
-  `IsPolyRealizableWithSilentOn.iterate`, with the loop on the domain read off the program as
-  written.
+  `IsPolyRealizableWithSilentOn.iterate_of_le_size`, with the loop on the domain read off the
+  program as written;
+- the call `n`, answered by some `b ≤ n` and returning `n + b`, has a polynomial run with silent
+  calls by `isPolyRealizableWithSilentOn_call`, with no lens: the call is tagged by `Sum.inl`, and
+  the answer map reads an answer index of `counter + y`, with `0` at the silent answer.
 
 These checks fail if a rule stops unifying with the binds of a program in `do` notation, or if a
 rule gains a hypothesis that this class cannot meet together with the others. They also fail if
 either `bindWith` asks for its continuation at every pair of a value and an input, or if the search
-rule comes to need a call between iterations in the program.
+rule comes to need a call between iterations in the program, or if the call rule with silent calls
+comes to need a lens or stops unifying with a call written with `>>=`.
 -/
 
 @[expose] public section
@@ -116,10 +120,10 @@ example : IsPolyRealizableOn polySize (bd.withOut bd.out) allowsZero Set.univ fu
         FreeM.lift (P := counter) 0 >>= fun _ => pure value') y := by
   refine (isPolyRealizableOn_call hquery hsnd htag
     ⟨fun _ => 0, isPolyBounded_const _ 0, fun _ _ _ h => h.le⟩).bindWith ?_
-  refine IsPolyRealizableOn.iterate (step := fun x => pure (2 * x.2)) natRep
-    (isPolyRealizableOn_ofFn hdouble) (hzero _) htag₂ (HasProd.snd_mem (C := polySize) id id)
-    (HasProd.fst_mem (C := polySize) id id) (fun _ value _ => value = 0) ?_
-    (fun _ _ _ _ _ _ => Set.mem_univ _) ?_
+  refine IsPolyRealizableOn.iterate_of_le_size (step := fun x => pure (2 * x.2)) natRep
+    (fun _ => le_rfl) (isPolyRealizableOn_ofFn hdouble) (hzero _) htag₂
+    (HasProd.snd_mem (C := polySize) id id) (HasProd.fst_mem (C := polySize) id id)
+    (fun _ value _ => value = 0) ?_ (fun _ _ _ _ _ _ => Set.mem_univ _) ?_
     ⟨fun _ => 0, isPolyBounded_const _ 0, fun _ _ _ _ _ h => h.le⟩
   · rintro ⟨y, n⟩ ⟨_, hy⟩
     refine (FreeM.leavesSatisfyUnder_iff_forall_reachable _ _ (· = 0)).1 ?_ y hy
@@ -204,18 +208,18 @@ example : IsPolyRealizableWithSilentOn polySize (bdSilent.withOut (HasOption.opt
 /-- The doubling loop of the check above as a user writes it, with no call between iterations: the
 call `n`, whose only allowed answer is `0`, then `n` doublings of the answer. It has a polynomial
 run with silent calls by `IsPolyRealizableWithSilentOn.bindWith` and
-`IsPolyRealizableWithSilentOn.iterate`. The domain of the loop is read off the program as written,
-the pairs `(y, n)` such that the call `n` can return `y` under `allowsZero`, and the invariant that
-the value is `0` holds at the start only there. -/
+`IsPolyRealizableWithSilentOn.iterate_of_le_size`. The domain of the loop is read off the program
+as written, the pairs `(y, n)` such that the call `n` can return `y` under `allowsZero`, and the
+invariant that the value is `0` holds at the start only there. -/
 example : IsPolyRealizableWithSilentOn polySize
     ((bd.withInterface silentPos silentIdx).withOut bd.out) allowsZero Set.univ fun n =>
       (FreeM.lift (P := counter) n >>= fun direction => pure direction) >>= fun y =>
         Nat.iterateM n (fun value => pure (2 * value)) y := by
   refine (IsPolyRealizableWithSilentOn.of_isPolyRealizableOn (isPolyRealizableOn_call hquery hsnd
     htag ⟨fun _ => 0, isPolyBounded_const _ 0, fun _ _ _ h => h.le⟩) (hinl id id)).bindWith ?_
-  refine IsPolyRealizableWithSilentOn.iterate
+  refine IsPolyRealizableWithSilentOn.iterate_of_le_size
     (bd := (bd.withInterface silentPos silentIdx).strongMid bd.out)
-    (step := fun _ value => pure (2 * value)) natRep
+    (step := fun _ value => pure (2 * value)) natRep (fun _ => le_rfl)
     (isPolyRealizableWithSilentOn_ofFn hdouble) (isPolyBounded_const (C := sizes) _ 0)
     (htagSilent _ _) (HasProd.snd_mem (C := polySize) id id)
     (HasProd.fst_mem (C := polySize) id id) (fun _ value _ => value = 0) ?_
@@ -226,5 +230,30 @@ example : IsPolyRealizableWithSilentOn polySize
     exact fun _ h => h
   · rintro _ _ _ _ _ rfl
     rfl
+
+/-! ## A call on the left summand -/
+
+/-- The answer map of the call `n` over `counter + y`: `n` plus the answer, and `0` at the silent
+answer. -/
+def answerSilent : ℕ × (counter + y.{0, 0}).Idx → ℕ
+  | (n, ⟨.inl _, direction⟩) => Nat.add n direction
+  | (_, ⟨.inr _, _⟩) => 0
+
+/-- Numbers by their value, with the silent encodings of the interface. -/
+abbrev bdCall : DynComputation.Boundary polySize (counter + y.{0, 0}) ℕ ℕ :=
+  ⟨id, id, silentPos, silentIdx⟩
+
+/-- The call `n`, answered by some `b ≤ n` and returning `n + b`, has a polynomial run with silent
+calls on every input, made on the left summand of `counter + y`. -/
+example : IsPolyRealizableWithSilentOn polySize bdCall allows Set.univ fun n =>
+    FreeM.lift (P := counter) n >>= fun direction => pure (n + direction) := by
+  refine isPolyRealizableWithSilentOn_call (bd := bdCall) (query := id) (answer := answerSilent)
+    ⟨1, 1, fun n => le_one_mul_succ_pow_one le_rfl⟩ ⟨1, 1, ?_⟩ (htagSilent _ _)
+    ⟨fun n => n + n, (isPolyBounded_size _).add (isPolyBounded_size _), ?_⟩
+  · rintro ⟨n, ⟨_ | _, direction⟩⟩
+    · exact le_one_mul_succ_pow_one (Nat.add_le_add_left (Nat.le_add_left _ _) n)
+    · exact Nat.zero_le _
+  · intro n _ direction hallows
+    exact Nat.add_le_add_left hallows n
 
 end PFunctor.DerivationTest

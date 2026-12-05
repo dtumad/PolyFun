@@ -348,7 +348,7 @@ theorem findSomeM?_multiTapePolyTime {ε : Type} {elemEnc : ε ↪ List Bool}
 
 /-- A step with a polynomial run with silent calls on `t`, repeated a number of times in unary, has
 a polynomial run with silent calls on `s`. The invariant and its hypotheses are those of
-`IsPolyRealizableWithSilentOn.iterate`. -/
+`IsPolyRealizableWithSilentOn.iterate_of_le_size`, since a unary count is its own size. -/
 theorem iterate_multiTapePolyTime {step : α → β → FreeM p β} {t : Set (α × β)}
     (hstep : IsPolyRealizableWithSilentOn multiTapePolyTime
       (bd.withInput (encPair bd.input bd.out)).withSilent allows t fun x ↦ step x.1 x.2)
@@ -366,7 +366,8 @@ theorem iterate_multiTapePolyTime {step : α → β → FreeM p β} {t : Set (α
         HasSize.size bd.out value ≤ bound input) :
     IsPolyRealizableWithSilentOn multiTapePolyTime bd.withSilent allows s fun input ↦
       Nat.iterateM (count input) (step input) (init input) :=
-  IsPolyRealizableWithSilentOn.iterate (bd := bd.withSilent) isNatRep_encUnary hstep (.const _)
+  IsPolyRealizableWithSilentOn.iterate_of_le_size (bd := bd.withSilent) isNatRep_encUnary
+    (fun count ↦ (size_encUnary count).ge) hstep (.const _)
     (Lens.isAdmissible_id_multiTapePolyTime _ (computableInPolyTime_fst_silent hfst)) hcount hinit
     invariant invariant_init invariant_mem invariant_step invariant_le
 
@@ -421,7 +422,7 @@ theorem IsPolyRealizableWithSilentOn.sampleBits_multiTapePolyTime {input : α �
     rw [List.length_append, List.length_singleton]
     omega
   · change word.length ≤ HasSize.size (C := multiTapePolyTime) encUnary (count a)
-    exact (Nat.le.intro hword).trans (isNatRep_encUnary.le_size _)
+    exact (Nat.le.intro hword).trans (size_encUnary _).ge
 
 /-! ## Substitution in Frontier's encodings -/
 

@@ -18,8 +18,8 @@ whose positions and answers are natural numbers, with the call `0` between itera
 every loop on the domain `Set.univ`:
 - a counter loop, `PolyRun.iterate`, repeats `n` times the call at the input `n`, answered by some
   `b` at most `n`, and returns the last answer. Its step reads the input. Counts are their own
-  sizes, so they meet `StepClass.IsNatRep`, and the value never grows past `n`, which is the
-  invariant;
+  sizes, so they meet `StepClass.IsNatRep`, the value never grows past `n`, which is the
+  invariant, and the steps left are the rank;
 - a list search, `PolyRun.findSomeM?`, calls each element of the input list in turn, answered by
   some `b` at most that element, and stops at the first nonzero answer. A list has as its size the
   sum of its elements plus its length, so it meets `StepClass.IsListRep`;
@@ -100,7 +100,7 @@ theorem natRep : IsNatRep (C := polySize) (id : polySize.Str ℕ) where
     split
     · exact le_rfl
     · exact Nat.sub_le count 1)⟩
-  size_lt_size_succ count := Nat.lt_succ_self count
+  size_mono _ _ hle := hle
 
 /-- The answer to a call is the answer index's direction. -/
 theorem hanswerDirection {α : Type} (inputRep : polySize.Str α) :
@@ -136,13 +136,16 @@ noncomputable def counterRun : PolyRun polySize bdCount allows Set.univ :=
     (polySize.id_mem _) (polySize.id_mem _) (fun input value _ => value ≤ input)
     (fun _ _ => le_rfl) (fun _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ hallows => hallows)
     ⟨id, isPolyBounded_size (C := polySize) id, fun _ _ _ _ _ hvalue => hvalue⟩
+    (fun _ _ left => left)
+    (fun _ _ _ _ _ _ => FreeM.wpFold_demonicUnder_of_forall _ (fun _ => Nat.lt_succ_self _) _)
+    ⟨id, isPolyBounded_size (C := polySize) id, fun _ _ => le_rfl⟩
 
 example : counterRun.machine.Implements fun n =>
     Nat.iterateM n (fun _ =>
       ((FreeM.lift (P := counter) n).bind fun direction => FreeM.pure direction).bind
         fun value' => (FreeM.lift (P := counter) 0).bind fun _ => FreeM.pure value') n := by
   unfold counterRun
-  exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _ _
+  exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
 /-! ## A list search -/
 
@@ -305,12 +308,15 @@ noncomputable def scaleRun : PolyRun polySize bdCount (fun _ _ => True) Set.univ
       rw [hvalue]
       exact zero_mul direction)
     ⟨fun _ => 0, isPolyBounded_const (C := polySize) _ 0, fun _ _ _ _ _ hvalue => hvalue.le⟩
+    (fun _ _ left => left)
+    (fun _ _ _ _ _ _ => FreeM.wpFold_demonicUnder_of_forall _ (fun _ => Nat.lt_succ_self _) _)
+    ⟨id, isPolyBounded_size (C := polySize) id, fun _ _ => le_rfl⟩
 
 example : scaleRun.machine.Implements fun n =>
     Nat.iterateM n (fun value =>
       ((FreeM.lift (P := counter) n).bind fun direction => FreeM.pure (value * direction)).bind
         fun value' => (FreeM.lift (P := counter) 0).bind fun _ => FreeM.pure value') 0 := by
   unfold scaleRun
-  exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _ _
+  exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
 end PFunctor.PolyRunLoopTest

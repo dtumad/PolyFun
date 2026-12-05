@@ -100,10 +100,10 @@ of `r` and every silent answer are those of the handler. -/
 theorem answersUnder_mapTarget_mapLens_inl {p : PFunctor.{uA, u}} {r : PFunctor.{u, u}}
     (impl : Handler (FreeM r) p) (allows : ∀ position, r.B position → Prop) :
     (impl.mapTarget fun x => x.mapLens (Lens.inl (Q := y.{u, u}))).answersUnder
-      (DynSystem.DynComputation.allowsWithSilent allows) = impl.answersUnder allows := by
+      (allowsLeft allows) = impl.answersUnder allows := by
   funext position direction
   rw [answersUnder, answersUnder, mapTarget_apply,
-    DynSystem.DynComputation.reachableUnder_allowsWithSilent, liftM_mapLens_inl_eraseSilent]
+    DynSystem.DynComputation.reachableUnder_allowsLeft_eraseSilent, liftM_mapLens_inl_eraseSilent]
 
 end Handler
 
@@ -437,10 +437,10 @@ theorem IsPolyRealizableWithSilentOn.substitute {q : PFunctor.{u, u}} [Decidable
     IsPolyRealizableWithSilentOn C (bd.withInterface posRep idxRep) allows s fun input ↦
       (program input).liftM impl := by
   have himplSilent : IsPolyRealizableOn C (bd.implementation posRep idxRep)
-      (allowsWithSilent allows) t fun position ↦
+      (allowsLeft allows) t fun position ↦
         (fun direction ↦ (⟨position, direction⟩ : p.Idx)) <$>
           (impl.mapTarget fun x ↦ x.mapLens (Lens.inl (Q := y.{u, u}))) position :=
-    (himpl.wrap (allowsQ := allowsWithSilent allows) hlens fun _ _ hdirection ↦ hdirection).congr
+    (himpl.wrap (allowsQ := allowsLeft allows) hlens fun _ _ hdirection ↦ hdirection).congr
       fun position ↦ FreeM.mapLens_map _ _ _
   rw [← Handler.answersUnder_mapTarget_mapLens_inl impl allows] at h hcalls
   exact ⟨_, h.substitute himplSilent hcalls htick htag, fun input ↦ by

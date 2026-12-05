@@ -465,19 +465,26 @@ along the second projection.
 |---|---|---|
 | `PolyRun.foldlM` | `List.foldlM` over `list input` from `init input`, with a call to `tick` after each step | `IsListRep elemRep listRep` |
 | `PolyRun.findSomeM?` | `List.findSomeM?` over `list input`, with a call to `tick` after each failed step | `IsListRep elemRep listRep`, and a case analysis of an optional result |
-| `PolyRun.iterate` | `Nat.iterateM (count input)` from `init input`, with a call to `tick` after each step | `IsNatRep natRep` |
+| `PolyRun.iterate` | `Nat.iterateM (count input)` from `init input`, with a call to `tick` after each step | `IsNatRep natRep`, and a rank that each step lowers |
 
 `IsListRep` asks for an admissible case analysis of a list into the empty list or its head and tail,
-and for sizes that grow with each element. `IsNatRep` asks for an admissible test for zero with the
-predecessor, and for sizes that grow with the count. Growing sizes bound the length of a list, or a
-count, by its size, so the number of iterations is polynomial. The fold and the iteration take an
-invariant on the accumulator for the space bound, which also sees the input and the rest of the list
+and for sizes that grow with each element, which bound the length of a list by its size, so the
+number of iterations is polynomial. `IsNatRep` asks for an admissible test for zero with the
+predecessor, and for sizes monotone in the count, as unary and binary counts have. A binary count
+is not bounded by its size, so the iteration takes a rank instead: a number, read from the input,
+the value and the steps left, that each step lowers along allowed answers and that a polynomial in
+the size of the input bounds at the start. The steps left are a rank when the count is polynomial
+in the size of the input, as a unary count is, and `IsPolyRealizableOn.iterate_of_le_size` and
+`IsPolyRealizableWithSilentOn.iterate_of_le_size` take them as the rank when each count is at most
+its size; the cost left of a loop whose steps each cost at least one is a rank whatever the count.
+The fold and the iteration take an invariant on the accumulator for the space bound, which also sees the input and the rest of the list
 or the number of steps left. It must bound the accumulator only at suffixes of `list input`, or at
 counts up to `count input`. Each step runs on its own domain. For the fold and the iteration,
 `invariant_mem` puts the arguments of every step in it. For the search, `hmem` puts the input with
 each element of the list in it. `PolyRun.iterate` is at universe `0`, where counts live. In
-`PolyFunFrontier`, `StepClass.isListRep_encList` and `StepClass.isNatRep_encUnary` give these
-representations for framed lists and unary numbers at `StepClass.multiTapePolyTime`, and
+`PolyFunFrontier`, `StepClass.isListRep_encList`, `StepClass.isNatRep_encUnary` and
+`StepClass.isNatRep_encNat` give these representations for framed lists, unary numbers and binary
+numbers at `StepClass.multiTapePolyTime`, and
 `StepClass.optionCases_mem_multiTapePolyTime` gives the case analysis that the search needs.
 
 A `PolyRun` is the certificate that machine-level adequacy consumes. In
@@ -522,7 +529,10 @@ in polynomial time, and it takes one round (`PolyRun.handledCall_rounds`).
 `e.equivA (sigma.mk t (payload input))` and applies `g` to the input and the answer read back
 through `e.equivB`. Such calls chained by `PolyRun.seqCompWithInput` give the run of a program that
 makes several requests, and [the next section](#from-programs-to-polynomial-runs) derives the same
-without writing a run. The decidable equality on positions that a run needs is an instance on the
+without writing a run. A call rule over `P + y`, such as `isPolyRealizableWithSilentOn_call`, takes
+an answer map on the answer indices of `P + y`. `SigmaAccess.exists_answer_silent` gives one for
+each kind at the silent encoding: it reads the answer of that kind and returns a fixed answer
+elsewhere. The decidable equality on positions that a run needs is an instance on the
 indexed sum (`PFunctor.sigma.instDecidableEqA`), and a derived one on an inductive type of requests.
 The polynomial-time maps on dependent pairs at a fixed index that these proofs use are staged for
 cslib-frontier under `PolyFunFrontier/ToCslibFrontier/`.
@@ -593,15 +603,19 @@ program with these calls, and take the step on a tuple of its arguments, on its 
 [`Realizability/Silent`](../../PolyFun/Realizability/Silent.lean) puts the call `tick` on the
 silent summand `PFunctor.y`. `IsPolyRealizableWithSilentOn C bd allows dom program` says that a
 program over `p + y` with a polynomial run on `dom` erases to `program` under
-`Handler.eraseSilent p`, with every answer allowed at the silent position (`allowsWithSilent`). The
-rules for `pure`, `<$>`, a change of input, `>>=` and `Sum.elim` hold for it, and its `bindWith`
-asks for the continuation on the set above for the program the user wrote. The values in that set
-are those that the program over `p + y` can return (`reachableUnder_allowsWithSilent`).
+`Handler.eraseSilent p`, with the answers of `allows` at a call to `p` and every answer at the
+silent position (`allowsLeft allows`). The rules for `pure`, a call, `<$>`, a change of input,
+`>>=` and `Sum.elim` hold for it. The call rule `isPolyRealizableWithSilentOn_call` makes the call
+on the left summand; its answer map reads an answer index of `p + y`, and it takes the tag test of
+`p + y`. The `bindWith` of `IsPolyRealizableWithSilentOn` asks for the continuation on the set
+above for the program the user wrote. The values in that set are those that the program over
+`p + y` can return (`reachableUnder_allowsLeft_eraseSilent`).
 `IsPolyRealizableWithSilentOn.foldlM`, `findSomeM?` and `iterate` derive `List.foldlM`,
 `List.findSomeM?` and `Nat.iterateM` with the user's step and no call between iterations. Their
 invariants are stated on that step and the answers `allows` admits
-(`wpFold_demonicUnder_allowsWithSilent`). `IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`
-brings in a derivation over `p` along an admissible `Lens.inl`. Handling the program over `p + y` by
+(`wpFold_demonicUnder_allowsLeft_eraseSilent`).
+`IsPolyRealizableWithSilentOn.of_isPolyRealizableOn` brings in a derivation over `p` along an
+admissible `Lens.inl`. Handling the program over `p + y` by
 a handler beside `Handler.silent` is handling the erased program by the handler
 (`Handler.liftM_sum_silent`).
 

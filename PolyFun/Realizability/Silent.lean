@@ -19,16 +19,18 @@ a round of the machine. A program that a user writes has no such calls. This fil
 program over `p` has a polynomial run over `p + y` that makes the extra calls on the silent summand
 `PFunctor.y`: `IsPolyRealizableWithSilentOn C bd allows dom program` holds when a program over
 `p + y` with a polynomial run on the inputs in `dom` erases to `program` under
-`Handler.eraseSilent p`. The silent calls are allowed every answer (`allowsWithSilent`).
+`Handler.eraseSilent p`. The calls to `p` are allowed the answers of `allows`, and the silent calls
+every answer (`allowsLeft allows`).
 
-The closure rules follow the program: a pure value, a map of the result, a change of input, a bind,
-a branch, and the loops `List.foldlM`, `List.findSomeM?` and `Nat.iterateM` with no calls of their
-own. A polynomial run over `p` gives one with silent calls along an admissible `Lens.inl`
-(`IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`), which is where the calls to `p` come from.
+The closure rules follow the program: a pure value, a call, a map of the result, a change of input,
+a bind, a branch, and the loops `List.foldlM`, `List.findSomeM?` and `Nat.iterateM` with no calls
+of their own. A call to `p` is made on the left summand, and its answer is read with the tag test
+of `p + y` (`isPolyRealizableWithSilentOn_call`). A polynomial run over `p` also gives one with
+silent calls along an admissible `Lens.inl` (`IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`).
 The preconditions of the binds and the invariants of the loops are stated on the programs the user
-writes, with the answers that `allows` admits. A fold over `p + y` under `allowsWithSilent allows`
-is the fold over its erasure under `allows` (`wpFold_demonicUnder_allowsWithSilent`), and the
-values it can return are those its erasure can return (`reachableUnder_allowsWithSilent`). In
+writes, with the answers that `allows` admits. A fold over `p + y` under `allowsLeft allows` is
+the fold over its erasure under `allows` (`wpFold_demonicUnder_allowsLeft_eraseSilent`), and the
+values it can return are those its erasure can return (`reachableUnder_allowsLeft_eraseSilent`). In
 particular, a bind needs its continuation only at the values that the program the user wrote can
 return along allowed answers (`IsPolyRealizableWithSilentOn.bindWith`).
 
@@ -38,20 +40,20 @@ theorem for the handled program over `p + y` is therefore one for `program`.
 
 ## Main definitions
 
-* `PFunctor.DynSystem.DynComputation.allowsWithSilent`: the allowed answers over `p + y`.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn`: some program over `p + y` with a
   polynomial run erases to the program.
 
 ## Main statements
 
-* `PFunctor.DynSystem.DynComputation.wpFold_demonicUnder_allowsWithSilent`,
-  `PFunctor.DynSystem.DynComputation.reachableUnder_allowsWithSilent`: the demonic fold and the
-  reachable values under `allowsWithSilent allows` are those of the erased program under `allows`.
+* `PFunctor.DynSystem.DynComputation.wpFold_demonicUnder_allowsLeft_eraseSilent`,
+  `PFunctor.DynSystem.DynComputation.reachableUnder_allowsLeft_eraseSilent`: the demonic fold and
+  the reachable values under `allowsLeft allows` are those of the erased program under `allows`.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mono`: polynomial realizability
   with silent calls survives shrinking the domain.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.of_isPolyRealizableOn`: a
   polynomial run over `p` along an admissible `Lens.inl`.
 * `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilentOn_ofFn`,
+  `PFunctor.DynSystem.DynComputation.isPolyRealizableWithSilentOn_call`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.mapResult`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.precomp`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.bindWith`,
@@ -61,6 +63,8 @@ theorem for the handled program over `p + y` is therefore one for `program`.
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.findSomeM?`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.iterate`: loops with no calls of
   their own.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.iterate_of_le_size`: the loop
+  with the steps left as the rank, for counts at most their size.
 -/
 
 @[expose] public section
@@ -73,63 +77,34 @@ open StepClass
 
 variable {p : PFunctor.{u, u}} {α β : Type u}
 
-/-- The answers allowed over `p + y`: those that `allows` admits at a call to `p`, and every answer
-at a silent call. -/
-def allowsWithSilent (allows : ∀ position, p.B position → Prop) :
-    ∀ position, (p + y.{u, u}).B position → Prop
-  | .inl position => allows position
-  | .inr _ => fun _ => True
-
-@[simp] theorem allowsWithSilent_inl (allows : ∀ position, p.B position → Prop) (position : p.A)
-    (direction : p.B position) :
-    allowsWithSilent allows (.inl position) direction ↔ allows position direction := Iff.rfl
-
-@[simp] theorem allowsWithSilent_inr (allows : ∀ position, p.B position → Prop)
-    (position : y.{u, u}.A) (direction : y.{u, u}.B position) :
-    allowsWithSilent allows (.inr position) direction := trivial
-
-/-- The demonic fold over a program over `p + y`, under the answers of `allowsWithSilent allows`,
-is the demonic fold over its erasure under `allows`. -/
-theorem wpFold_demonicUnder_allowsWithSilent (allows : ∀ position, p.B position → Prop)
+/-- The demonic fold over a program over `p + y`, under the answers of `allowsLeft allows`, is the
+demonic fold over its erasure under `allows`. -/
+theorem wpFold_demonicUnder_allowsLeft_eraseSilent (allows : ∀ position, p.B position → Prop)
     {γ : Type u} (x : FreeM (p + y.{u, u}) γ) (post : γ → Prop) :
-    FreeM.wpFold (OpSpec.demonicUnder (allowsWithSilent allows)) x post ↔
-      FreeM.wpFold (OpSpec.demonicUnder allows) (x.liftM (Handler.eraseSilent p)) post := by
-  rw [FreeM.wpFold_liftM]
-  have hspec : OpSpec.pullback (Handler.eraseSilent p) (OpSpec.demonicUnder allows) =
-      OpSpec.demonicUnder (allowsWithSilent allows) := by
-    funext position post
-    cases position with
-    | inl position => rfl
-    | inr position =>
-        exact propext ⟨fun h _ _ => h, fun h => h PUnit.unit trivial⟩
-  rw [hspec]
+    FreeM.wpFold (OpSpec.demonicUnder (allowsLeft allows)) x post ↔
+      FreeM.wpFold (OpSpec.demonicUnder allows) (x.liftM (Handler.eraseSilent p)) post :=
+  FreeM.wpFold_demonicUnder_allowsLeft (Handler.eraseSilent p) (fun _ => rfl)
+    (fun _ => ⟨PUnit.unit, rfl, fun _ => rfl⟩) allows x post
 
-/-- The values that a program over `p + y` can return along the answers of
-`allowsWithSilent allows` are those that its erasure can return along the answers of `allows`. -/
-theorem reachableUnder_allowsWithSilent (allows : ∀ position, p.B position → Prop)
+/-- The values that a program over `p + y` can return along the answers of `allowsLeft allows` are
+those that its erasure can return along the answers of `allows`. -/
+theorem reachableUnder_allowsLeft_eraseSilent (allows : ∀ position, p.B position → Prop)
     {γ : Type u} (x : FreeM (p + y.{u, u}) γ) :
-    x.reachableUnder (allowsWithSilent allows) =
-      (x.liftM (Handler.eraseSilent p)).reachableUnder allows := by
-  have hspec : OpSpec.pullback (Handler.eraseSilent p) (OpSpec.angelicUnder allows) =
-      OpSpec.angelicUnder (allowsWithSilent allows) := by
-    funext position post
-    cases position with
-    | inl position => rfl
-    | inr position => exact propext ⟨fun h => ⟨PUnit.unit, trivial, h⟩, fun ⟨_, _, h⟩ => h⟩
-  ext value
-  change FreeM.wpFold _ _ _ ↔ FreeM.wpFold _ _ _
-  rw [FreeM.wpFold_liftM, hspec]
+    x.reachableUnder (allowsLeft allows) =
+      (x.liftM (Handler.eraseSilent p)).reachableUnder allows :=
+  FreeM.reachableUnder_allowsLeft (Handler.eraseSilent p) (fun _ => rfl)
+    (fun _ => ⟨PUnit.unit, rfl, fun _ => rfl⟩) allows x
 
 variable (C : StepClass.{u, v}) [P : C.HasProd] [S : C.HasSum] [O : C.HasOption] [C.HasSize]
   [DecidableEq p.A]
 
 /-- `program` has a polynomial run with silent calls on `dom`: some program over `p + y` that has a
-polynomial run on `dom`, under the answers of `allowsWithSilent allows`, erases to `program`. The
+polynomial run on `dom`, under the answers of `allowsLeft allows`, erases to `program`. The
 boundary represents the positions and answer indices of `p + y`. -/
 def IsPolyRealizableWithSilentOn (bd : Boundary C (p + y.{u, u}) α β)
     (allows : ∀ position, p.B position → Prop) (dom : Set α) (program : α → FreeM p β) : Prop :=
   ∃ ticked : α → FreeM (p + y.{u, u}) β,
-    IsPolyRealizableOn C bd (allowsWithSilent allows) dom ticked ∧
+    IsPolyRealizableOn C bd (allowsLeft allows) dom ticked ∧
       ∀ input, (ticked input).liftM (Handler.eraseSilent p) = program input
 
 variable {C} {bd : Boundary C (p + y.{u, u}) α β} {allows : ∀ position, p.B position → Prop}
@@ -161,7 +136,7 @@ theorem of_isPolyRealizableOn {bd : Boundary C p α β}
     (hlens : (Lens.inl (P := p) (Q := y.{u, u})).IsAdmissible C bd posRep idxRep) :
     IsPolyRealizableWithSilentOn C (bd.withInterface posRep idxRep) allows s program :=
   ⟨fun input => (program input).mapLens Lens.inl,
-    h.wrap (allowsQ := allowsWithSilent allows) hlens fun _ _ hdirection => hdirection,
+    h.wrap (allowsQ := allowsLeft allows) hlens fun _ _ hdirection => hdirection,
     fun input => Handler.liftM_mapLens_inl_eraseSilent (program input)⟩
 
 end IsPolyRealizableWithSilentOn
@@ -176,6 +151,27 @@ theorem isPolyRealizableWithSilentOn_ofFn [C.IsPolySize] {f : α → β}
     (hf : C.Hom bd.input bd.out f) :
     IsPolyRealizableWithSilentOn C bd allows s fun input => pure (f input) :=
   ⟨fun input => pure (f input), isPolyRealizableOn_ofFn hf, fun _ => rfl⟩
+
+/-- One call to `p` computed from the input, followed by an admissible answer map, has a polynomial
+run with silent calls on every domain whose calls have polynomially bounded results. The run makes
+the call on the left summand of `p + y`: the position map tags the call with `Sum.inl`, and the
+answer map reads an answer index of `p + y`. The run is that of `isPolyRealizableOn_call`. -/
+theorem isPolyRealizableWithSilentOn_call [C.IsDistributive] [C.IsPolySize] {query : α → p.A}
+    {answer : α × (p + y.{u, u}).Idx → β}
+    (hquery : C.Hom bd.input bd.pos fun input => (.inl (query input) : (p + y.{u, u}).A))
+    (hanswer : C.Hom (P.prod bd.input bd.idx) bd.out answer)
+    (htag : (Lens.id (p + y.{u, u})).IsAdmissible C bd bd.pos bd.idx)
+    (out_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input ∈ s, ∀ direction, allows (query input) direction →
+        HasSize.size bd.out (answer (input, ⟨.inl (query input), direction⟩)) ≤ bound input) :
+    IsPolyRealizableWithSilentOn C bd allows s fun input =>
+      FreeM.lift (query input) >>= fun direction =>
+        pure (answer (input, ⟨.inl (query input), direction⟩)) :=
+  ⟨fun input => FreeM.lift (P := p + y.{u, u}) (.inl (query input)) >>= fun direction =>
+      pure (answer (input, ⟨.inl (query input), direction⟩)),
+    isPolyRealizableOn_call hquery hanswer htag out_le, fun input => by
+      simp only [FreeM.liftM_bind, FreeM.liftM_lift, FreeM.liftM_pure]
+      rfl⟩
 
 namespace IsPolyRealizableWithSilentOn
 
@@ -201,7 +197,7 @@ theorem precomp [C.IsPolySize] (h : IsPolyRealizableWithSilentOn C bd allows s p
 first part has one on `s`. The continuation needs one only at the pairs `(value, input)` of an input
 in `s` and a value that the program the user wrote, `program input`, can return along the answers
 that `allows` admits. Those are the values that the program over `p + y` can return along the
-answers of `allowsWithSilent allows` (`reachableUnder_allowsWithSilent`), at which
+answers of `allowsLeft allows` (`reachableUnder_allowsLeft_eraseSilent`), at which
 `IsPolyRealizableOn.bindWith` asks for the continuation. -/
 theorem bindWith [C.IsDistributive] [C.IsPolySize] {γ : Type u} {outRep : C.Str γ}
     {next : α → β → FreeM p γ} (h₁ : IsPolyRealizableWithSilentOn C bd allows s program)
@@ -215,7 +211,7 @@ theorem bindWith [C.IsDistributive] [C.IsPolySize] {γ : Type u} {outRep : C.Str
   ⟨fun input => ticked₁ input >>= fun value => ticked₂ (value, input),
     hticked₁.bindWith (next := fun input value => ticked₂ (value, input))
       (hticked₂.mono fun pair hpair => ⟨hpair.1, by
-        rw [← herase₁, ← reachableUnder_allowsWithSilent]
+        rw [← herase₁, ← reachableUnder_allowsLeft_eraseSilent]
         exact hpair.2⟩), fun input => by
       simp only [FreeM.liftM_bind, herase₁, herase₂]⟩
 
@@ -281,7 +277,7 @@ theorem foldlM (hrep : IsListRep elemRep listRep) {step : α → β → ε → F
   let ⟨ticked, hticked, herase⟩ := hstep
   ⟨_, hticked.foldlM hrep htick htag hinit hlist invariant invariant_init invariant_mem
     (fun input hinput acc head tail hsuffix hinv =>
-      (wpFold_demonicUnder_allowsWithSilent allows _ _).mpr
+      (wpFold_demonicUnder_allowsLeft_eraseSilent allows _ _).mpr
         ((herase (input, acc, head)).symm ▸
           invariant_step input hinput acc head tail hsuffix hinv))
     invariant_le, fun input => by
@@ -327,9 +323,54 @@ variable {p : PFunctor.{0, 0}} {α β : Type} {C : StepClass.{0, v}} [P : C.HasP
 
 /-- A step with a polynomial run with silent calls on `t`, repeated `count input` times from
 `init input`, has a polynomial run with silent calls on `s`. The run makes the silent call after
-each step, which `htick` names at the loop state. The invariant is that of `PolyRun.iterate`,
-stated on the step with the answers that `allows` admits. -/
+each step, which `htick` names at the loop state. The invariant and the rank are those of
+`PolyRun.iterate`, stated on the step with the answers that `allows` admits. -/
 theorem IsPolyRealizableWithSilentOn.iterate (hrep : IsNatRep natRep) {step : α → β → FreeM p β}
+    {t : Set (α × β)}
+    (hstep : IsPolyRealizableWithSilentOn C (bd.withInput (P.prod bd.input bd.out)) allows t
+      fun x ↦ step x.1 x.2)
+    (htick : C.Hom (P.prod bd.input (P.prod natRep bd.out)) bd.pos
+      fun _ ↦ (.inr PUnit.unit : (p + y.{0, 0}).A))
+    (htag : (Lens.id (p + y.{0, 0})).IsAdmissible C bd bd.pos bd.idx) {count : α → ℕ}
+    (hcount : C.Hom bd.input natRep count) {init : α → β} (hinit : C.Hom bd.input bd.out init)
+    (invariant : α → β → ℕ → Prop)
+    (invariant_init : ∀ input ∈ s, invariant input (init input) (count input))
+    (invariant_mem : ∀ input ∈ s, ∀ value left, left + 1 ≤ count input →
+      invariant input value (left + 1) → (input, value) ∈ t)
+    (invariant_step : ∀ input ∈ s, ∀ value left, left + 1 ≤ count input →
+      invariant input value (left + 1) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step input value) fun value' ↦
+          invariant input value' left)
+    (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input ∈ s, ∀ value left, left ≤ count input → invariant input value left →
+        HasSize.size bd.out value ≤ bound input)
+    (rank : α → β → ℕ → ℕ)
+    (rank_step : ∀ input ∈ s, ∀ value left, left + 1 ≤ count input →
+      invariant input value (left + 1) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step input value) fun value' ↦
+          rank input value' left < rank input value (left + 1))
+    (rank_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input ∈ s, rank input (init input) (count input) ≤ bound input) :
+    IsPolyRealizableWithSilentOn C bd allows s fun input ↦
+      Nat.iterateM (count input) (step input) (init input) :=
+  let ⟨ticked, hticked, herase⟩ := hstep
+  ⟨_, hticked.iterate hrep htick htag hcount hinit invariant invariant_init invariant_mem
+    (fun input hinput value left hleft hinv =>
+      (wpFold_demonicUnder_allowsLeft_eraseSilent allows _ _).mpr
+        ((herase (input, value)).symm ▸ invariant_step input hinput value left hleft hinv))
+    invariant_le rank
+    (fun input hinput value left hleft hinv =>
+      (wpFold_demonicUnder_allowsLeft_eraseSilent allows _ _).mpr
+        ((herase (input, value)).symm ▸ rank_step input hinput value left hleft hinv))
+    rank_le, fun input => by
+      rw [Handler.liftM_eraseSilent_iterateM]
+      exact congrArg (fun f => Nat.iterateM (count input) f (init input))
+        (funext fun value => herase (input, value))⟩
+
+/-- `IsPolyRealizableWithSilentOn.iterate` when every count is at most its size, as in unary: the
+number of steps left is the rank, which the size of the count bounds at the start. -/
+theorem IsPolyRealizableWithSilentOn.iterate_of_le_size (hrep : IsNatRep natRep)
+    (hle : ∀ count, count ≤ HasSize.size natRep count) {step : α → β → FreeM p β}
     {t : Set (α × β)}
     (hstep : IsPolyRealizableWithSilentOn C (bd.withInput (P.prod bd.input bd.out)) allows t
       fun x ↦ step x.1 x.2)
@@ -350,15 +391,11 @@ theorem IsPolyRealizableWithSilentOn.iterate (hrep : IsNatRep natRep) {step : α
         HasSize.size bd.out value ≤ bound input) :
     IsPolyRealizableWithSilentOn C bd allows s fun input ↦
       Nat.iterateM (count input) (step input) (init input) :=
-  let ⟨ticked, hticked, herase⟩ := hstep
-  ⟨_, hticked.iterate hrep htick htag hcount hinit invariant invariant_init invariant_mem
-    (fun input hinput value left hleft hinv =>
-      (wpFold_demonicUnder_allowsWithSilent allows _ _).mpr
-        ((herase (input, value)).symm ▸ invariant_step input hinput value left hleft hinv))
-    invariant_le, fun input => by
-      rw [Handler.liftM_eraseSilent_iterateM]
-      exact congrArg (fun f => Nat.iterateM (count input) f (init input))
-        (funext fun value => herase (input, value))⟩
+  IsPolyRealizableWithSilentOn.iterate hrep hstep htick htag hcount hinit invariant invariant_init
+    invariant_mem invariant_step invariant_le (fun _ _ left ↦ left)
+    (fun _ _ _ _ _ _ ↦ FreeM.wpFold_demonicUnder_of_forall _ (fun _ ↦ Nat.lt_succ_self _) _)
+    ⟨fun input ↦ HasSize.size natRep (count input), hcount.isPolyBounded_size,
+      fun input _ ↦ hle (count input)⟩
 
 end Iterate
 

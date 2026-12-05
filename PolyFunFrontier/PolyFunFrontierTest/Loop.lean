@@ -17,7 +17,8 @@ import PolyFun.Realizability.PolyRunClosure
 A run built with `PolyRun.iterate` flips the fair coin `n` times, for a count `n` written in unary,
 and returns the parity of the flips. After each flip the loop flips once more and ignores the
 result: this is the call that `PolyRun.iterate` makes after each step. Unary counts satisfy
-`StepClass.IsNatRep` by `StepClass.isNatRep_encUnary`.
+`StepClass.IsNatRep` by `StepClass.isNatRep_encUnary`, and the flips left, at most the count, are
+the loop's rank.
 
 A run built with `PolyRun.findSomeM?` goes through a framed list of bits, flips the fair coin at
 each bit, and returns the first bit whose flip is true. After each flip that is false the loop
@@ -82,13 +83,17 @@ noncomputable def flipsRun : PolyRun multiTapePolyTime countBoundary allowsFair 
     ⟨fun _ => 1, isPolyBounded_const _ 1, fun _ _ parity _ _ _ => by
       change (encBool parity).length ≤ 1
       simp⟩
+    (fun _ _ left => left)
+    (fun _ _ _ _ _ _ => FreeM.wpFold_demonicUnder_of_forall _ (fun _ => Nat.lt_succ_self _) _)
+    ⟨fun count => count, (isPolyBounded_size (C := multiTapePolyTime) encUnary).mono
+      fun count => (size_encUnary count).ge, fun _ _ => le_rfl⟩
 
 theorem implements_flipsRun : flipsRun.machine.Implements fun count =>
     Nat.iterateM count (fun parity =>
       ((FreeM.lift (P := Coin) ()).bind fun flip => FreeM.pure (xor parity flip)).bind
         fun parity' => (FreeM.lift (P := Coin) ()).bind fun _ => FreeM.pure parity') false := by
   unfold flipsRun
-  exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _ _
+  exact PolyRun.implements_iterate _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
 /-- The looped program, handled by the fair coin, is strict PPT by machine adequacy. -/
 theorem flips_isPPTOn :
