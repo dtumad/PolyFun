@@ -6,6 +6,8 @@ Authors: Devon Tuma
 
 module
 
+public import PolyFun.Control.Monad.Algebra.WP
+public import PolyFun.Control.Monad.Measure.Expectation
 public import PolyFun.Control.Monad.Measure.Lossless
 public import ToCslib.MeasureTheory.Measure.Prop
 public import Mathlib.MeasureTheory.Integral.Lebesgue.Countable
@@ -14,7 +16,12 @@ import Mathlib.MeasureTheory.Integral.Lebesgue.Sub
 /-!
 # Event probabilities and failure probabilities of computations
 
-`prEvent mx` is the mass that the successful-output measure of `mx : m Prop` puts on `True`. An
+`prEvent mx` is the probability that `mx : m Prop` returns a true proposition. It is the weakest
+precondition of the indicator `propInd` in the expectation reading of a lawful measure semantics,
+`MAlgOrdered.toWPMonad` over `ExpectationWP.algebra` (`prEvent_eq_wp`), so core's `vcgen` steps an
+event as it steps any other weakest precondition. `prEvent_def` shows that it is the mass the
+successful-output measure of `mx` puts on `True`. A semantics without the bind law, such as free
+programs over continuous answers, has no event probabilities, but still measures `{True}`. An
 event `p` of the outputs of `mx : m α` is the computation `p <$> mx`, so its probability is
 `prEvent (p <$> mx)`. The event laws below are stated in this form. Over monads where
 `p <$> mx` finds its functor through `Alternative`, such as `OptionT m`, the event laws write the
@@ -32,11 +39,14 @@ The equations below identify an event with the measure of a set when the event i
 
 ## Main definitions
 
+* `propInd`: the indicator of a proposition, `1` when it holds and `0` otherwise.
 * `prEvent`: the probability that a proposition-valued computation returns a true proposition.
 * `prFail`: the missing mass of the output measure after erasing the returned value.
 
 ## Main statements
 
+* `prEvent_eq_wp`: an event probability is the weakest precondition of the indicator.
+* `prEvent_def`: an event probability is the mass the output measure puts on `True`.
 * `prEvent_eq_evalDist`: for a measurable predicate `p`, the probability of the event
   `p <$> mx` is the measure of `{x | p x}` under `evalDist mx`.
 * `prEvent_mono`: under lawful semantics, implication between two events bounds their
@@ -58,21 +68,87 @@ open scoped ENNReal
 
 universe u v
 
-/-- The probability that a computation returns a true proposition: the mass its successful-output
-measure puts on `True`. -/
-noncomputable def prEvent {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
-    ℝ≥0∞ :=
-  evalDist mx {True}
+/-! ## The indicator of a proposition -/
 
-/-- Unfolds `prEvent` to the mass on `True`. -/
-theorem prEvent_def {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
-    prEvent mx = evalDist mx {True} := by rw [prEvent]
+open scoped Classical in
+/-- `propInd P` is `1` if `P` holds and `0` otherwise. Its weakest precondition in the expectation
+reading of a measure semantics is an event probability (`prEvent_eq_wp`). -/
+noncomputable def propInd (P : Prop) : ℝ≥0∞ := if P then 1 else 0
+
+@[simp] theorem propInd_true : propInd True = 1 := ite_eq_left trivial
+
+@[simp] theorem propInd_false : propInd False = 0 := ite_eq_right id
+
+theorem propInd_eq_ite {P : Prop} [Decidable P] : propInd P = if P then 1 else 0 := by
+  simp [propInd]
+
+/-- The indicator of a proposition is the indicator of the set `{True}`. -/
+theorem propInd_eq_indicator (P : Prop) : propInd P = ({True} : Set Prop).indicator 1 P := by
+  by_cases hP : P <;> simp [hP, propInd]
+
+open scoped Classical in
+@[simp] theorem propInd_and {P Q : Prop} : propInd (P ∧ Q) = propInd P * propInd Q := by
+  unfold propInd; split_ifs <;> simp_all
+
+open scoped Classical in
+@[gcongr] theorem propInd_mono {P Q : Prop} (h : P → Q) : propInd P ≤ propInd Q := by
+  unfold propInd; split_ifs <;> simp_all
+
+theorem propInd_le_one (P : Prop) : propInd P ≤ 1 := by
+  unfold propInd; split_ifs <;> simp
+
+open scoped Classical in
+theorem propInd_eq_one_iff {P : Prop} : propInd P = 1 ↔ P := by simp [propInd]
+
+open scoped Classical in
+theorem propInd_eq_zero_iff {P : Prop} : propInd P = 0 ↔ ¬P := by simp [propInd]
+
+open scoped Classical in
+theorem propInd_or_le {P Q : Prop} : propInd (P ∨ Q) ≤ propInd P + propInd Q := by
+  unfold propInd; split_ifs <;> simp_all
+
+open scoped Classical in
+theorem propInd_not {P : Prop} : propInd (¬P) = 1 - propInd P := by
+  unfold propInd; split_ifs <;> simp_all
+
+/-! ## Event probabilities -/
+
+/-- The probability that a computation returns a true proposition: the weakest precondition of the
+indicator `propInd` in the expectation reading of the measure semantics. `prEvent_def` gives the
+mass the successful-output measure puts on `True`. -/
+noncomputable def prEvent {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] (mx : m Prop) : ℝ≥0∞ :=
+  letI := ExpectationWP.algebra m
+  letI := MAlgOrdered.toWPMonad (m := m) (l := ℝ≥0∞)
+  Std.WP.wp mx (fun P => propInd P) Lean.Order.bot
+
+/-- An event probability is the weakest precondition of the indicator in the expectation reading
+of the measure semantics. -/
+theorem prEvent_eq_wp {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] (mx : m Prop) :
+    prEvent mx =
+      letI := ExpectationWP.algebra m
+      letI := MAlgOrdered.toWPMonad (m := m) (l := ℝ≥0∞)
+      Std.WP.wp mx (fun P => propInd P) Lean.Order.bot := by
+  rw [prEvent]
+
+/-- An event probability is the mass the successful-output measure puts on `True`. -/
+theorem prEvent_def {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m] (mx : m Prop) :
+    prEvent mx = evalDist mx {True} := by
+  let := ExpectationWP.algebra m
+  rw [prEvent_eq_wp, MAlgOrdered.toWPMonad_wp,
+    ExpectationWP.algebra_μ_bind_pure mx Measurable.of_discrete]
+  simp only [propInd_eq_indicator]
+  exact lintegral_indicator_one (measurableSet_singleton True)
 
 /-- The mass a proposition-valued computation puts on `True` is its event probability, the form
 the event laws are stated in. -/
 @[simp, grind norm]
-theorem evalDist_singleton_true {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
-    evalDist mx {True} = prEvent mx := by rw [prEvent]
+theorem evalDist_singleton_true {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] (mx : m Prop) :
+    evalDist mx {True} = prEvent mx :=
+  (prEvent_def mx).symm
 
 /-- The probability that a computation fails or does not terminate: the defect of its
 successful-output measure with the outputs erased to `PUnit`. It needs no measurable structure on
@@ -94,9 +170,10 @@ scoped[EvalDistSemantics] notation:100 f:101 " <$>ₘ " x:100 =>
 
 /-- An event is the true mass of its propositional selector. -/
 theorem prEvent_eq_evalDist_map
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m]
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α : Type} (mx : m α) (p : α → Prop) :
-    prEvent (p <$> mx) = evalDist (p <$> mx) {True} := by rw [prEvent]
+    prEvent (p <$> mx) = evalDist (p <$> mx) {True} := prEvent_def _
 
 /-- A measurable predicate returned by a computation has the probability of its event. -/
 theorem prEvent_eq_evalDist {m : Type → Type v} [Monad m] [LawfulMonad m]
@@ -152,7 +229,8 @@ theorem prEvent_eq_evalDist_decide
 
 /-- Pointwise equivalent predicates have the same probability after a common computation. -/
 theorem prEvent_congr
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m]
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α : Type} (mx : m α) (p q : α → Prop) (h : ∀ x, p x ↔ q x) :
     prEvent (p <$> mx) = prEvent (q <$> mx) := by
   have hpq : p = q := funext fun x ↦ propext (h x)
@@ -231,21 +309,23 @@ theorem prEvent_bind_eq_lintegral
     prEvent (p <$> (mx >>= f)) = ∫⁻ x, prEvent (p <$> f x) ∂evalDist mx := by
   rw [prEvent_def, map_bind, evalDist_bind _ _ hf,
     Measure.bind_apply (measurableSet_singleton True) hf.aemeasurable]
-  rfl
+  simp only [evalDist_singleton_true]
 
 /-- A bind of event computations integrates the continuation's event over a measurable source. -/
 theorem prEvent_bind
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α : Type} [MeasurableSpace α] (mx : m α) (f : α → m Prop)
     (hf : Measurable fun x ↦ evalDist (f x)) :
     prEvent (mx >>= f) = ∫⁻ x, prEvent (f x) ∂evalDist mx := by
   rw [prEvent_def, evalDist_bind _ _ hf,
     Measure.bind_apply (measurableSet_singleton True) hf.aemeasurable]
-  rfl
+  simp only [evalDist_singleton_true]
 
 /-- A bind of event computations integrates the continuation's event over a discrete source. -/
 theorem prEvent_bind_of_discrete
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α : Type} [MeasurableSpace α] [DiscreteMeasurableSpace α] (mx : m α) (f : α → m Prop) :
     prEvent (mx >>= f) = ∫⁻ x, prEvent (f x) ∂evalDist mx :=
   prEvent_bind mx f Measurable.of_discrete
@@ -303,26 +383,32 @@ theorem prEvent_bind_bind_eq_lintegral_of_discrete
 /-- An output map composes the final event with that map. -/
 @[grind norm]
 theorem prEvent_map
-    {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α β : Type} (mx : m α) (f : α → β) (p : β → Prop) :
     prEvent (p <$> (f <$> mx)) = prEvent ((fun x ↦ p (f x)) <$> mx) := by
   rw [Functor.map_map]
 
 /-- An injective map preserves the mass of each output. -/
 theorem prEvent_map_injective
-    {m : Type → Type v} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α β : Type} (mx : m α) {f : α → β} (hf : Function.Injective f) (x : α) :
     prEvent ((fun y ↦ y = f x) <$> (f <$> mx)) = prEvent ((fun y ↦ y = x) <$> mx) := by
   rw [prEvent_map]
   exact prEvent_congr mx _ _ fun _ ↦ hf.eq_iff
 
 /-- An event of a conditional computation is the conditional event. -/
-theorem prEvent_ite {m : Type → Type v} [EvalDistSemantics m] (c : Prop) [Decidable c]
+theorem prEvent_ite {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+    (c : Prop) [Decidable c]
     (mx my : m Prop) : prEvent (if c then mx else my) = if c then prEvent mx else prEvent my := by
   split_ifs <;> rfl
 
 /-- An event of a dependent conditional computation is the dependent conditional event. -/
-theorem prEvent_dite {m : Type → Type v} [EvalDistSemantics m] (c : Prop) [Decidable c]
+theorem prEvent_dite {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+    (c : Prop) [Decidable c]
     (mx : c → m Prop) (my : ¬c → m Prop) :
     prEvent (if h : c then mx h else my h) = if h : c then prEvent (mx h) else prEvent (my h) := by
   split_ifs <;> rfl
@@ -330,7 +416,8 @@ theorem prEvent_dite {m : Type → Type v} [EvalDistSemantics m] (c : Prop) [Dec
 /-- A returned proposition has probability one exactly when it holds. -/
 @[simp, grind =]
 theorem prEvent_pure_prop
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m] [LawfulPureEvalDistSemantics m]
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     (P : Prop) [Decidable P] :
     prEvent (pure P : m Prop) = if P then 1 else 0 := by
   rw [prEvent_def, evalDist_pure]
@@ -339,7 +426,8 @@ theorem prEvent_pure_prop
 /-- Returned propositions are ordered by implication. A continuation that destructures its input
 with `match` keeps its event in this form, below a bind. -/
 theorem prEvent_pure_mono
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m] [LawfulPureEvalDistSemantics m]
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {P Q : Prop} (h : P → Q) :
     prEvent (pure P : m Prop) ≤ prEvent (pure Q : m Prop) := by
   classical
@@ -350,7 +438,7 @@ theorem prEvent_pure_mono
 @[grind =]
 theorem prEvent_pure
     {m : Type → Type v} [Monad m] [LawfulMonad m]
-    [EvalDistSemantics m] [LawfulPureEvalDistSemantics m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
     {α : Type} (a : α) (p : α → Prop) [Decidable (p a)] :
     prEvent (p <$> (pure a : m α)) = if p a then 1 else 0 := by
   rw [map_pure, prEvent_pure_prop]
@@ -423,24 +511,28 @@ theorem prEvent_bind_bind_and
       simp [Prod.ext_iff, eq_iff_iff]
     _ = _ := by
       rw [Measure.prod_prod]
-      rfl
+      simp only [evalDist_singleton_true]
 
 /-- Every event probability is at most one. -/
 @[simp]
-theorem prEvent_le_one {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
-    prEvent mx ≤ 1 :=
-  evalDist_apply_le_one _ _
+theorem prEvent_le_one {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+    (mx : m Prop) : prEvent mx ≤ 1 := by
+  rw [prEvent_def]
+  exact evalDist_apply_le_one _ _
 
 /-- Every event probability is finite. -/
 @[simp, aesop (rule_sets := [finiteness]) safe apply]
-theorem prEvent_ne_top {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
-    prEvent mx ≠ ⊤ :=
+theorem prEvent_ne_top {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+    (mx : m Prop) : prEvent mx ≠ ⊤ :=
   ne_top_of_le_ne_top ENNReal.one_ne_top (prEvent_le_one mx)
 
 /-- Every event probability is finite. -/
 @[simp]
-theorem prEvent_lt_top {m : Type → Type v} [EvalDistSemantics m] (mx : m Prop) :
-    prEvent mx < ⊤ :=
+theorem prEvent_lt_top {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m]
+    (mx : m Prop) : prEvent mx < ⊤ :=
   (prEvent_ne_top mx).lt_top
 
 /-- The event `True` has the successful mass of the computation, in any measurable structure on
@@ -461,12 +553,13 @@ theorem prEvent_bind_const
     prEvent (mx >>= fun _ ↦ my) = prEvent ((fun _ ↦ True) <$> mx) * prEvent my := by
   let : MeasurableSpace α := ⊤
   rw [prEvent_true_eq_evalDist_apply_univ]
-  change evalDist (mx >>= fun _ ↦ my) {True} = evalDist mx Set.univ * evalDist my {True}
+  simp only [prEvent_def]
   rw [evalDist_bind_const, smul_apply, smul_eq_mul]
 
 /-- A true constant event after a lossless draw has probability one. -/
 theorem prEvent_const_of_lossless
-    {m : Type → Type v} [Monad m] [EvalDistSemantics m] {α : Type}
+    {m : Type → Type v} [Monad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] {α : Type}
     (mx : m α) (hmx : prEvent ((fun _ ↦ True) <$> mx) = 1) {c : Prop} (hc : c) :
     prEvent ((fun _ ↦ c) <$> mx) = 1 := by
   rw [← hmx]

@@ -82,8 +82,8 @@ end compositions
 
 /-- A failed event computation has probability zero. -/
 @[simp, grind =]
-theorem prEvent_failure_prop {m : Type → Type v} [AlternativeMonad m]
-    [EvalDistSemantics m] [LawfulFailureEvalDistSemantics m] :
+theorem prEvent_failure_prop {m : Type → Type v} [AlternativeMonad m] [LawfulMonad m]
+    [EvalDistSemantics m] [LawfulEvalDistSemantics m] [LawfulFailureEvalDistSemantics m] :
     prEvent (failure : m Prop) = 0 := by
   rw [prEvent_def, evalDist_failure_eq_zero]
   rfl

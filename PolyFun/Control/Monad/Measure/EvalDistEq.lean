@@ -12,9 +12,11 @@ public import PolyFun.Control.Monad.Measure.Event
 # Equality in distribution
 
 `EvalDistEq mx my` says that two computations, possibly in different monads, give every event the
-same probability. The relation needs no measurable space on the output. Under lawful semantics it
-is equality of the output measures in the discrete structure (`evalDistEq_iff_evalDist_eq`), and
-it gives equal output measures in every structure (`EvalDistEq.evalDist_eq`).
+same mass: for every predicate `p`, `p <$> mx` and `p <$> my` put the same mass on `True`. The
+relation needs no measurable space on the output and no lawfulness. Under lawful semantics it says
+that every event has the same probability (`EvalDistEq.prEvent_eq`), it is equality of the output
+measures in the discrete structure (`evalDistEq_iff_evalDist_eq`), and it gives equal output
+measures in every structure (`EvalDistEq.evalDist_eq`).
 
 Equality in distribution is preserved by maps and binds (`EvalDistEq.map`, `EvalDistEq.bind`),
 is an equivalence, and composes in `calc` through its `Trans` instance.
@@ -22,7 +24,7 @@ is an equivalence, and composes in `calc` through its `Trans` instance.
 ## Main definitions
 
 * `EvalDistEq`: two computations, possibly in different monads, give every event the same
-  probability.
+  mass.
 
 ## Main statements
 
@@ -47,10 +49,10 @@ section defs
 variable {m : Type → Type v} {m' : Type → Type v'} [EvalDistSemantics m] [EvalDistSemantics m']
   [Monad m] [Monad m'] {α : Type}
 
-/-- Two computations are equal in distribution when every event has the same probability under
-both. -/
+/-- Two computations are equal in distribution when every event has the same mass under both:
+each predicate of the outputs puts the same mass on `True`. -/
 def EvalDistEq (mx : m α) (my : m' α) : Prop :=
-  ∀ p : α → Prop, prEvent (p <$> mx) = prEvent (p <$> my)
+  ∀ p : α → Prop, evalDist (p <$> mx) {True} = evalDist (p <$> my) {True}
 
 end defs
 
@@ -60,15 +62,19 @@ variable {m : Type → Type v} {m' : Type → Type v'} {m'' : Type → Type v''}
   [Monad m] [Monad m'] [Monad m''] [EvalDistSemantics m] [EvalDistSemantics m']
   [EvalDistSemantics m''] {α β : Type}
 
-/-- Equality in distribution gives every event the same probability. -/
-theorem prEvent_eq {mx : m α} {my : m' α} (h : EvalDistEq mx my) (p : α → Prop) :
-    prEvent (p <$> mx) = prEvent (p <$> my) :=
-  h p
+/-- Under lawful semantics, equality in distribution gives every event the same probability. -/
+theorem prEvent_eq [LawfulMonad m] [LawfulMonad m'] [LawfulEvalDistSemantics m]
+    [LawfulEvalDistSemantics m'] {mx : m α} {my : m' α} (h : EvalDistEq mx my) (p : α → Prop) :
+    prEvent (p <$> mx) = prEvent (p <$> my) := by
+  rw [prEvent_def, prEvent_def]
+  exact h p
 
-/-- Computations whose events all have the same probabilities are equal in distribution. -/
-theorem of_forall_prEvent_eq {mx : m α} {my : m' α}
+/-- Under lawful semantics, computations whose events all have the same probabilities are equal in
+distribution. -/
+theorem of_forall_prEvent_eq [LawfulMonad m] [LawfulMonad m'] [LawfulEvalDistSemantics m]
+    [LawfulEvalDistSemantics m'] {mx : m α} {my : m' α}
     (h : ∀ p : α → Prop, prEvent (p <$> mx) = prEvent (p <$> my)) : EvalDistEq mx my :=
-  h
+  fun p ↦ by simpa only [prEvent_def] using h p
 
 /-- Every computation is equal in distribution to itself. -/
 @[refl, simp]
@@ -98,7 +104,7 @@ instance : IsTrans (m α) EvalDistEq := ⟨fun _ _ _ ↦ trans⟩
 /-- A common map preserves equality in distribution. -/
 theorem map [LawfulMonad m] [LawfulMonad m'] {mx : m α} {my : m' α} (h : EvalDistEq mx my)
     (f : α → β) : EvalDistEq (f <$> mx) (f <$> my) :=
-  fun p ↦ by simpa only [prEvent_map] using h fun x ↦ p (f x)
+  fun p ↦ by simpa only [Functor.map_map, Function.comp_def] using h fun x ↦ p (f x)
 
 section lawful
 
@@ -111,13 +117,15 @@ theorem evalDist_eq [MeasurableSpace α] {mx : m α} {my : m' α} (h : EvalDistE
     evalDist mx = evalDist my := by
   ext s hs
   have hp : Measurable fun x : α ↦ x ∈ s := measurableSet_setOfPred.mp hs
-  simpa using (prEvent_eq_evalDist mx _ hp).symm.trans ((h _).trans (prEvent_eq_evalDist my _ hp))
+  simpa using (prEvent_eq_evalDist mx _ hp).symm.trans
+    ((h.prEvent_eq _).trans (prEvent_eq_evalDist my _ hp))
 
 /-- Computations with the same output measure in a discrete structure are equal in
 distribution. -/
 theorem of_evalDist_eq {_ : MeasurableSpace α} [DiscreteMeasurableSpace α] {mx : m α}
-    {my : m' α} (h : evalDist mx = evalDist my) : EvalDistEq mx my := fun p ↦ by
-  rw [prEvent_eq_evalDist_of_discrete, prEvent_eq_evalDist_of_discrete, h]
+    {my : m' α} (h : evalDist mx = evalDist my) : EvalDistEq mx my :=
+  of_forall_prEvent_eq fun p ↦ by
+    rw [prEvent_eq_evalDist_of_discrete, prEvent_eq_evalDist_of_discrete, h]
 
 /-- Equality in distribution is equality of the output measures in the discrete structure. -/
 theorem _root_.evalDistEq_iff_evalDist_eq {mx : m α} {my : m' α} :
@@ -130,7 +138,8 @@ theorem _root_.evalDistEq_iff_forall_prEvent_eq_output [Countable α] {mx : m α
     EvalDistEq mx my ↔
       ∀ x, prEvent ((fun y ↦ y = x) <$> mx) = prEvent ((fun y ↦ y = x) <$> my) := by
   let : MeasurableSpace α := ⊤
-  refine ⟨fun h x ↦ h (· = x), fun h ↦ of_evalDist_eq (Measure.ext_of_singleton fun x ↦ ?_)⟩
+  refine ⟨fun h x ↦ h.prEvent_eq (· = x),
+    fun h ↦ of_evalDist_eq (Measure.ext_of_singleton fun x ↦ ?_)⟩
   rw [← prEvent_eq_evalDist_singleton, ← prEvent_eq_evalDist_singleton]
   exact h x
 
@@ -138,9 +147,9 @@ theorem _root_.evalDistEq_iff_forall_prEvent_eq_output [Countable α] {mx : m α
 theorem bind {mx : m α} {my : m' α} (h : EvalDistEq mx my) {f : α → m β} {g : α → m' β}
     (hfg : ∀ a, EvalDistEq (f a) (g a)) : EvalDistEq (mx >>= f) (my >>= g) := by
   let : MeasurableSpace α := ⊤
-  intro p
+  refine of_forall_prEvent_eq fun p ↦ ?_
   rw [map_bind, map_bind, prEvent_bind_of_discrete, prEvent_bind_of_discrete, h.evalDist_eq]
-  exact lintegral_congr fun a ↦ hfg a p
+  exact lintegral_congr fun a ↦ (hfg a).prEvent_eq p
 
 end lawful
 

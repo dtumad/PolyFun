@@ -81,15 +81,16 @@ noncomputable example : EvalDistSemantics (FreeM.{2, 0, 1} P) :=
 
 example : LawfulPureEvalDistSemantics (FreeM.{0, 0, 1} P) := inferInstance
 
-/-- Event probabilities of programs whose answers live in `Type 1`. -/
-example (program : FreeM P Prop) : prEvent program ≤ 1 := prEvent_le_one program
-
 example (program : FreeM P Bool) : EvalDistEq program program := EvalDistEq.rfl
 
 /-- Failure probabilities at results in `Type 2`. -/
 example {α : Type 2} (program : FreeM P α) : prFail program ≤ 1 := prFail_le_one program
 
 variable [∀ a, DiscreteMeasurableSpace (P.B a)]
+
+/-- Event probabilities of programs whose answers live in `Type 1`. They need the bind law, which
+holds over discrete answers. -/
+example (program : FreeM P Prop) : prEvent program ≤ 1 := prEvent_le_one program
 
 example : LawfulEvalDistSemantics (FreeM.{0, 0, 1} P) := inferInstance
 

@@ -303,9 +303,13 @@ relates kernel comparison to function factorization for deterministic experiment
   ([`Monad/Measure/Event`](../../PolyFun/Control/Monad/Measure/Event.lean),
   [`Monad/Measure/WithFailure`](../../PolyFun/Control/Monad/Measure/WithFailure.lean),
   [`Monad/Measure/EvalDistEq`](../../PolyFun/Control/Monad/Measure/EvalDistEq.lean)).
-  `prEvent mx` is the mass that `mx : m Prop` puts on `True`, so an event `p` of `mx : m α` has
-  probability `prEvent (p <$> mx)`. The measure modules define no event notation, and state the
-  event laws in this form. `prFail mx` is the probability of failure or divergence: the defect of
+  `prEvent mx` is the probability that `mx : m Prop` returns a true proposition: the weakest
+  precondition of the indicator `propInd` in the expectation reading, `MAlgOrdered.toWPMonad` over
+  `ExpectationWP.algebra m` (`prEvent_eq_wp`). Core's `vcgen` therefore steps an event like any
+  other weakest precondition. The definition needs a lawful monad and a lawful measure semantics,
+  and the event is the mass that `mx` puts on `True` (`prEvent_def`). An event `p` of `mx : m α`
+  has probability `prEvent (p <$> mx)`. The measure modules define no event notation, and state
+  the event laws in this form. `prFail mx` is the probability of failure or divergence: the defect of
   the output measure with the outputs erased to `PUnit`, so it needs no measurable structure and is
   defined at every universe. Under lawful semantics it is the defect in every measurable structure
   (`prFail_eq_defect`), and a lossless semantics never fails (`prFail_eq_zero_of_lossless`). A bind
@@ -329,7 +333,8 @@ relates kernel comparison to function factorization for deterministic experiment
   `Id`, `Option` and `Except ε` have lawful semantics: a Dirac measure at a returned value, and zero
   at a failure. `Id` is lossless. `PFunctor.FreeM P` has the semantics of `PFunctor.FreeM.denote`.
   It satisfies the pure law for any answer spaces, and is lawful and lossless over discrete
-  answers. The instances name the universe of the results, as in `FreeM.{w, uA, u} P`, so they
+  answers. Event probabilities need the bind law, so `prEvent` applies to free programs over
+  discrete answers. Over continuous answers, `evalDist`, `prFail` and `EvalDistEq` still apply. The instances name the universe of the results, as in `FreeM.{w, uA, u} P`, so they
   apply at results in any universe, independently of the universes of the operations and answers.
   A downstream instance at fixed universes must name its universes in the same way, as VCVio's
   instance for its oracle computations does (`OracleComp.{u, v, v} spec`); otherwise proofs that
