@@ -43,6 +43,8 @@ values in `Type`, so the file works at universe `0`.
 
 * `PFunctor.DynSystem.DynComputation.PolyRun.implements_iterate`: the run implements
   `Nat.iterateM` of the step followed by a call to `tick`.
+* `PFunctor.DynSystem.DynComputation.IsPolyRealizableBy.iterate`: the same loop as a closure rule
+  of `IsPolyRealizableBy`.
 -/
 
 public section
@@ -280,6 +282,39 @@ theorem implements_iterate :
     exact FreeM.liftBind_bind tick _ _
 
 end PolyRun
+
+/-! ## Polynomial realizability of the loop -/
+
+section IsPolyRealizableBy
+
+variable [C.HasSize] [C.IsDistributive] [O : C.HasOption] [C.IsPolySize] [DecidableEq p.A]
+
+/-- A step with a polynomial run, repeated `count input` times from `init input`, has a polynomial
+run, `PolyRun.iterate`. The program makes the call `tick` after each step. The invariant is that
+of `PolyRun.iterate`. -/
+theorem IsPolyRealizableBy.iterate (hrep : IsNatRep natRep) {step : α × β → FreeM p β}
+    (hstep : IsPolyRealizableBy C (bd.withInput (P.prod bd.input bd.out)) allows step)
+    (htick : C.Hom (P.prod bd.input (P.prod natRep bd.out)) bd.pos fun _ ↦ tick)
+    (htag : (Lens.id p).IsAdmissible C bd bd.pos bd.idx) {count : α → ℕ}
+    (hcount : C.Hom bd.input natRep count) {init : α → β} (hinit : C.Hom bd.input bd.out init)
+    (invariant : α → β → ℕ → Prop)
+    (invariant_init : ∀ input, invariant input (init input) (count input))
+    (invariant_step : ∀ input value left, left + 1 ≤ count input →
+      invariant input value (left + 1) →
+        FreeM.wpFold (OpSpec.demonicUnder allows) (step (input, value)) fun value' ↦
+          invariant input value' left)
+    (invariant_le : ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
+      ∀ input value left, left ≤ count input → invariant input value left →
+        HasSize.size bd.out value ≤ bound input) :
+    IsPolyRealizableBy C bd allows fun input ↦
+      Nat.iterateM (count input) (fun value ↦ (step (input, value)).bind fun value' ↦
+        (FreeM.lift tick).bind fun _ ↦ FreeM.pure value') (init input) :=
+  let ⟨R, hR⟩ := hstep
+  ⟨PolyRun.iterate hrep R hR htick htag hcount hinit invariant invariant_init invariant_step
+    invariant_le, PolyRun.implements_iterate hrep R hR htick htag hcount hinit invariant
+    invariant_init invariant_step invariant_le⟩
+
+end IsPolyRealizableBy
 
 end DynSystem.DynComputation
 
