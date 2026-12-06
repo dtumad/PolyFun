@@ -543,6 +543,7 @@ public import PolyFun.Realizability.Loop.List
 public import PolyFun.Realizability.Machine
 public import PolyFun.Realizability.PolyRun
 public import PolyFun.Realizability.PolyRunClosure
+public import PolyFun.Realizability.PolyRunInvariance
 public import PolyFun.Realizability.Quantitative
 public import PolyFun.Realizability.Quantitative.BoundedClosure
 public import PolyFun.Realizability.Quantitative.Carry
