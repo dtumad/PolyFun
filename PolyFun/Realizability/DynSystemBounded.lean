@@ -22,6 +22,12 @@ size polynomial in its first size plus the summed growth of the directions taken
 (`DynSystem.BoundedRealization.exists_size_last_le`). The bound depends on the sizes of the
 directions that the steps take, and not only on the number of steps.
 
+The direction index contains the position that the system exposes. If that position carries the
+state, a growth polynomial in the index can be polynomial in the state. A system that exposes `n`
+and moves to `2 * n` grows additively by `n` in this sense, and its states are exponential in the
+number of steps. The summed growth bounds the state by the interaction only along orbits whose
+indices are bounded independently of the state.
+
 The measure is not fixed to the encoded size. `StepClass.IsPolySize` bounds the encoded size of a
 pair by a polynomial in the sizes of its components, not by their sum. Additive growth of each
 component therefore does not give additive growth of the encoded pair, but it does give additive

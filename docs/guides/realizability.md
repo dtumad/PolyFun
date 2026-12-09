@@ -831,7 +831,10 @@ orbit (`Prefix`). `BoundedRealization.exists_size_last_le` turns the sum into a 
 the encoded state, in its first size plus the summed growth of the directions taken. A polynomial
 bound on one step does not iterate. A system that doubles its state is linear in each step and
 exponential over `n` steps, as
-[the regression](../../PolyFunTest/Realizability/DynSystemBounded.lean) checks.
+[the regression](../../PolyFunTest/Realizability/DynSystemBounded.lean) checks. The direction index
+contains the exposed position, so a system that exposes its state can grow by an amount polynomial
+in that state. The summed growth bounds the state by the interaction only along orbits whose indices
+are bounded independently of the state.
 
 The measure is a separate field because the encoded size of a pair is polynomial, not additive, in
 the sizes of its components (`IsPolySize.size_prod_le`). `BoundedRealization.choiceProd` measures a
