@@ -177,7 +177,10 @@ PPT procedure per kind.
 `Realizability/Adequacy/Oracle` proves the
 oracle form over cslib-frontier's word oracle interface, for runs that draw fair bits and read a
 bounded prefix of each reply. `IPFunctor/Scoped/PolyTime` uses this instance for local
-computations denoted by typed terms. `ToCslibFrontier/` stages additions to cslib-frontier at the
+computations denoted by typed terms. `IPFunctor/Scoped/CostD/Realization` makes a first-order term
+of the cost language D with a polynomial cost strict PPT once handled.
+`IPFunctor/Scoped/CostD/StepClass` makes the arrows that terms of D realize at polynomial grades a
+step class, whose maps are polynomial-time machine maps. `ToCslibFrontier/` stages additions to cslib-frontier at the
 paths they would have there, and imports only cslib-frontier, CSLib and Mathlib.
 
 PolyFun's measure interpretations live beside the constructions they interpret, in `Measure`

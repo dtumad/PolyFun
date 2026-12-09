@@ -59,6 +59,7 @@ With a bound `π.step ≤ k` on the step price:
   `IsSumSize`. Each side is read at the size of the injected input, which is at least the size of
   its payload, so the proof uses that all four functions are monotone.
 * `GradedRealizer.relax`: a realizer at a grade is one at every larger grade.
+* `GradedRealizer.congr`: a realizer of an arrow realizes every arrow with the same values.
 
 The structural arrows of products, sums and the unit are realized by the terms that name them:
 
@@ -422,6 +423,14 @@ def relax {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
   { r with
     cost_le := fun x => (r.cost_le x).trans (Nat.cast_le.2 ((TimeGrade.le_def.1 h).1 _))
     size_le := fun x y hy => (r.size_le x y hy).trans ((TimeGrade.le_def.1 h).2 _) }
+
+/-- A realizer of an arrow realizes every arrow with the same values, at the same grade. -/
+def congr {f f' : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
+    (r : GradedRealizer sz π q allows g f) (h : ∀ x, f x = f' x) :
+    GradedRealizer sz π q allows g f' :=
+  { r with
+    den_eq := fun x => (r.den_eq x).trans (h x)
+    size_le := fun x y hy => r.size_le x y (h x ▸ hy) }
 
 /-- A realizer at a grade whose time is at most `n` at every size is a realizer at time `n`. -/
 def toTimeRealizer {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}

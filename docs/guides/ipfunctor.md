@@ -919,6 +919,18 @@ parameter, as in CatCrypt-core, stays non-uniform at these grades.
 doubling a word, whose results are twice as long as its inputs, and doubling twice at the grade of
 the law of sequencing.
 
+The frontier module `CostD/StepClass` makes these arrows a step class, `costDPolyTime enc π hstep`.
+A represented type is the data of a first-order arity (`DataRep`). An admissible map is a function
+realized by a term with no calls (over `Effect.empty`) at a grade whose time and size are
+polynomially bounded (`IsPolyArrow`). The class has products, sums, distributivity, optional values
+as `unit + a`, and polynomial sizes. Its admissible maps are polynomial-time machine maps between
+the encodings `encData enc` (`costDPolyTime_hom_multiTapePolyTime`), and the translation
+preserves products and sums. It is not a `StepClass.Refines`, because `encOption` encodes `none`
+by the empty word, which no sum or product arity encodes (`DataRep.encode_ne_encOption`).
+[`CostDStepClass`](../../PolyFunFrontier/PolyFunFrontierTest/CostDStepClass.lean) makes doubling a
+map of the class and of the machines. It also shows that encoded lengths fail the pair law without
+the factor `2`, and that an arrow realized at an exponential grade is not a map of the class.
+
 ## Binders that change parameter contexts
 
 [`ScopedFamily W S`](../../PolyFun/IPFunctor/Scoped/Family.lean) lets each child

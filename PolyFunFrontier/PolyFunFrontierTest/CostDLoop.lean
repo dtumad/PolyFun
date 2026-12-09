@@ -28,14 +28,12 @@ open IPFunctor IPFunctor.CostD IPFunctor.ScopedSignature PFunctor
 variable (B : Ground.{0})
 
 /-- No operations. -/
-abbrev noCalls : Effect B where
-  E := Empty
-  dom e := e.elim
-  cod e := e.elim
+abbrev noCalls : Effect B :=
+  Effect.empty B
 
 /-- The handler of no operations. -/
 @[expose] def noHandler : Handler Cslib.ProbComp (noCalls B).toPFunctor :=
-  ⟨fun x => Empty.elim x.1⟩
+  ⟨fun x => x.1.elim⟩
 
 variable {B} {E : Effect B} {g : B.G}
 

@@ -1,6 +1,7 @@
 module
 
 public import PolyFunFrontier.IPFunctor.Scoped.CostD.Realization
+public import PolyFunFrontier.IPFunctor.Scoped.CostD.StepClass
 public import PolyFunFrontier.IPFunctor.Scoped.PolyTime
 public import PolyFunFrontier.PFunctor.Free.DecisionTree
 public import PolyFunFrontier.PFunctor.Free.DecisionTree.LowerBound

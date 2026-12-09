@@ -65,6 +65,7 @@ The syntax of D is the sum (`ScopedSignature.sum`) of two signatures over these 
 * `CoreOp`, `core`: the constructors of D without effects and their binding signature.
 * `Effect`, `Effect.toPFunctor`, `querySignature`: effect signatures, their interface and their
   binding signature.
+* `Effect.empty`: the effect signature with no operations.
 * `signature`: the binding signature of D; `Tm`: its terms, with smart constructors.
 
 ## Main statements
@@ -303,6 +304,10 @@ structure Effect (B : Ground.{u}) where
 answers with a value of the ground type `cod e`. -/
 @[expose, reducible] def Effect.ofBase (E : Type u) (dom cod : E → B.G) : Effect B :=
   ⟨E, fun e => .base (dom e), fun e => .base (cod e)⟩
+
+/-- The effect signature with no operations. A term over it makes no calls. -/
+@[expose, reducible] def Effect.empty (B : Ground.{u}) : Effect B :=
+  ⟨PEmpty, fun e => e.elim, fun e => e.elim⟩
 
 /-- The interface of an effect signature: a call is an operation with the data of an argument,
 and its answers are the data of the operation's answer arity. It is a sum of monomials, one for

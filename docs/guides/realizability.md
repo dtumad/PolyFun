@@ -149,6 +149,27 @@ existing statement that a complexity class *is* a distributive category is
 Cockett–Díaz-Boïls–Gallagher–Hrubeš (ENTCS 286, 2012), which exhibits PTIME and
 LOGSPACE that way.
 
+### Polynomial arrows of the cost language D
+
+`StepClass.costDPolyTime enc π hstep`, in `PolyFunFrontier/IPFunctor/Scoped/CostD/StepClass`, is a
+step class built from the cost language D instead of machines. A represented type is the data of a
+first-order arity of D (`DataRep`), with the encoding `encData enc`. An admissible map is a function
+that a term with no calls realizes at a grade whose time and size are polynomially bounded
+(`IsPolyArrow`), with data sized by the length of its encoding. The class has `HasProd`, `HasSum`,
+`IsDistributive`, `HasOption`, `HasSize` and `IsPolySize`. An optional value is a value of the
+sum arity `unit + a`. The pair law of the grades carries the factor `2` of a framed pair, and the
+size law `size_prod_le` absorbs it.
+
+`costDPolyTime_hom_multiTapePolyTime` maps each admissible map to a map of
+`StepClass.multiTapePolyTime` between the encodings of the represented types (`DataRep.encode`).
+It needs every primitive to be computable in polynomial time and priced at least at the length
+of its result. The translation preserves products and sums (`DataRep.encode_prod`,
+`DataRep.encode_sum`), but it is not a `StepClass.Refines`. The field `str_option` fails:
+`multiTapePolyTime` encodes `none` by the empty word, and the data of a sum or product arity is
+never encoded by the empty word (`DataRep.encode_option_ne`, `DataRep.encode_ne_encOption`). A
+refinement would need either a `Refines` that relates optional representations up to an admissible
+isomorphism, or representations of D whose optional values use `encOption`.
+
 ## The First-Order Step Maps
 
 There are two related first-order boundaries.
