@@ -536,6 +536,7 @@ public import PolyFun.PFunctor.Wiring
 public import PolyFun.PFunctor.Wiring.Measure
 public import PolyFun.PFunctor.Wiring.Parallel
 public import PolyFun.Realizability.Basic
+public import PolyFun.Realizability.Category
 public import PolyFun.Realizability.Closure
 public import PolyFun.Realizability.DynSystem
 public import PolyFun.Realizability.DynSystemClosure
