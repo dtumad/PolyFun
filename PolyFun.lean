@@ -363,6 +363,7 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 public import PolyFun.PFunctor.Dynamical.DynComputation.Termination
 public import PolyFun.PFunctor.Dynamical.DynComputation.WrapState
 public import PolyFun.PFunctor.Dynamical.Game
+public import PolyFun.PFunctor.Dynamical.Growth
 public import PolyFun.PFunctor.Dynamical.Refinement
 public import PolyFun.PFunctor.Dynamical.Responder
 public import PolyFun.PFunctor.Dynamical.Responder.Behavior
@@ -538,6 +539,7 @@ public import PolyFun.PFunctor.Wiring.Parallel
 public import PolyFun.Realizability.Basic
 public import PolyFun.Realizability.Closure
 public import PolyFun.Realizability.DynSystem
+public import PolyFun.Realizability.DynSystemBounded
 public import PolyFun.Realizability.DynSystemClosure
 public import PolyFun.Realizability.Instances
 public import PolyFun.Realizability.Loop
