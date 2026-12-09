@@ -876,15 +876,22 @@ composition at `g₂ * step k * g₁`. The coproduct is at `TimeGrade.case k g�
 plus `k` and the larger size plus one, for a sizing in which the tag of a sum adds at most one
 (`IsSumSize`). With free steps the composite is at `g₂ * g₁`, so the arrows admissible at each grade
 form a category graded by the monoid. A positive step price leaves the product `g₂ * step k * g₁`
-without a unit (`TimeGrade.step_mul_ne_one`).
+without a unit (`TimeGrade.step_mul_ne_one`). The structural arrows have realizers too: the
+projections at `1`, the pair of two arrows at `TimeGrade.pair g₁ g₂`, the injections at
+`TimeGrade.tag`, case analysis at `TimeGrade.case k g₁ g₂`, the unit at a constant grade, and
+the distributive law at `TimeGrade.distrib k`. The pair law needs a sizing in which a pair is at
+most twice its first component plus one plus its second (`IsProdSize`). The factor `2` is the cost
+of a framed first component, and the length of such an encoding meets the bound with equality.
 [`GradedTimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/GradedTimeAdm.lean) doubles a word twice.
 The composite costs exactly its grade, while composing the times at the size of the input, without
 the size of the first result, gives less than the cost at every non-empty word. The same file shows
 that the step in the grade of a coproduct is attained.
 
 In `PolyFunFrontier`, `TimeRealizer.isPPTOn` (in `CostD/Realization`) weakens the term of a realizer
-between ground codes to the context `[.nat, .base gIn]`, where it ignores the counter, and applies
-`isPPTOn_den_of_costUnder_le` with unary counters and the constant bound `n`. An arrow admissible at
+between the data of first-order arities `a` and `b` to the context `[.nat, a.toTy]`, where it
+ignores the counter, and applies `isPPTOn_toData_den_of_costUnder_le` with unary counters and the
+constant bound `n`. That theorem is `isPPTOn_den_of_costUnder_le` for an input and a result that
+are data encoded by `encData enc`, read back as data. An arrow admissible at
 a constant time is therefore strict PPT once handled, under that theorem's hypotheses on the
 primitives the realizer applies and the operations it calls, when its cost is taken over answers
 that include those the handler can give (`TimeAdm.isPPTOn` takes the hypotheses at every primitive
@@ -900,7 +907,7 @@ that applies a primitive and the composite that `TimeRealizer.bind` builds from 
 the one loop `iter n (λ s. s) x` over its counter is strict PPT with unary counters.
 
 At a grade in the size of the input, `GradedRealizer.isPPTOn` (in the same frontier module) reads a
-realizer between ground codes the same way, with data sized by the length of its encoding
+realizer between first-order arities the same way, with data sized by the length of its encoding
 (`encSize`) and the bound `g.time` at the length of the encoded input. When `g.time` is
 polynomially bounded, the handled arrow is strict PPT under the same hypotheses. The time of the
 grade grows with the input, so the price and call hypotheses do not bound the results by a
