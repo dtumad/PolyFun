@@ -16,6 +16,7 @@ public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.Realizability.PolyRun
 public import PolyFunFrontier.Realizability.MultiTape
 public import CslibFrontier.Computability.Probabilistic.PPT
+public import PolyFun.Realizability.Sized
 import PolyFun.Realizability.PolyRunClosure
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Nat
@@ -52,10 +53,13 @@ the handler are separate lemmas, which `PolyRun.isOraclePPTOn` also uses: the cl
 the transition (`Realization.computableInPolyTime_updateFlat`) and the readout
 (`Realization.computableInPolyTime_getD_result?`).
 
-The handler certificate that `PolyRun.isPPTOn` takes also bounds the answer indices of a call,
-and so its results: `PolyRun.exists_size_answer_le_of_isPPTOn` derives the hypothesis `out_le` of
-`PolyRun.call`, defined in `PolyFun/Realizability/PolyRunClosure.lean`, at the answers the handler
-can give. With the tag test `htag` from `Lens.isAdmissible_id_multiTapePolyTime`, in
+The handler certificate that `PolyRun.isPPTOn` takes also bounds each answer index the handler can
+give by a polynomial in its position. So the interface is sized at the answers the handler can give
+(`InterfaceBoundary.isSized_of_isPPTOn`, with `InterfaceBoundary.IsSized` from
+`PolyFun/Realizability/Sized.lean`), and the certificate bounds the results of a call.
+`PolyRun.exists_size_answer_le_of_isPPTOn` derives the hypothesis `out_le` of `PolyRun.call`,
+defined in `PolyFun/Realizability/PolyRunClosure.lean`, at the answers the handler can give.
+With the tag test `htag` from `Lens.isAdmissible_id_multiTapePolyTime`, in
 `PolyFunFrontier/Realizability/MultiTape.lean`, a call against such a handler needs only three
 polynomial-time maps: its query, its answer map and the map that reads the position of an index.
 
@@ -79,6 +83,8 @@ Each hypothesis blocks a known failure:
   strict PPT handler gives `IsPPTOn` for the handled program it implements.
 * `PFunctor.DynSystem.DynComputation.PolyRun.isPPTOn_subtype`: a polynomial run on `dom` gives
   `IsPPTOn` for the handled program on the inputs in `dom`.
+* `PFunctor.DynSystem.DynComputation.InterfaceBoundary.isSized_of_isPPTOn`: a strict PPT handler
+  makes its interface sized at the answers it can give.
 * `PFunctor.DynSystem.DynComputation.PolyRun.exists_size_answer_le_of_isPPTOn`: polynomial-time
   query and answer maps and a strict PPT handler bound the results of a call by a polynomial in the
   input, as `PolyRun.call` requires.
@@ -285,12 +291,30 @@ end Run
 
 /-! ## The results of a call -/
 
+/-- A handler with the certificate of `PolyRun.isPPTOn` makes its interface sized at the answers it
+can give: the certificate bounds the length of each answer index it returns by a polynomial in the
+length of the position. -/
+theorem InterfaceBoundary.isSized_of_isPPTOn {pos : p.A ↪ List Bool} {idx : p.Idx ↪ List Bool}
+    (handler : Handler ProbComp p)
+    (hhandler : IsPPTOn pos idx fun position =>
+      (fun answer => (⟨position, answer⟩ : p.Idx)) <$> handler position) :
+    (⟨pos, idx⟩ : InterfaceBoundary multiTapePolyTime p).IsSized
+      fun position answer => answer ∈ (ProbComp.eval (handler position)).support := by
+  obtain ⟨c, d, hle⟩ := hhandler.length_le
+  refine ⟨fun position => c * ((pos position).length + 1) ^ d,
+    (isPolyBounded_size (C := multiTapePolyTime) pos).mul_succ_pow c d,
+    fun position direction hdirection =>
+      hle position _ ?_⟩
+  have hmem := (PMF.mem_support_map_iff (fun answer => (⟨position, answer⟩ : p.Idx)) _ _).mpr
+    ⟨direction, hdirection, rfl⟩
+  rwa [← ProbComp.eval_map] at hmem
+
 /-- The polynomial bound on results that `PolyRun.call` takes as `out_le`, on every domain `s`,
 from polynomial-time query and answer maps and the strict PPT handler certificate that
 `PolyRun.isPPTOn` takes. The allowed answers are those the handler can give, as in
-`PolyRun.isPPTOn`. The certificate bounds each encoded answer index by a polynomial in the encoded
-position, hence in the input, and `PolyRun.exists_size_answer_le_of_size_idx_le` carries that
-bound through the answer map. -/
+`PolyRun.isPPTOn`. The certificate makes the interface sized at those answers
+(`InterfaceBoundary.isSized_of_isPPTOn`), and `InterfaceBoundary.IsSized.exists_size_answer_le`
+carries the bound through the query and answer maps. -/
 theorem PolyRun.exists_size_answer_le_of_isPPTOn (bd : Boundary multiTapePolyTime p α β)
     {s : Set α} (handler : Handler ProbComp p)
     (hhandler : IsPPTOn bd.pos bd.idx fun position =>
@@ -300,16 +324,9 @@ theorem PolyRun.exists_size_answer_le_of_isPPTOn (bd : Boundary multiTapePolyTim
     (hanswer : ComputableInPolyTime answer (encPair bd.input bd.idx) bd.out) :
     ∃ bound : α → ℕ, IsPolyBounded bd.input bound ∧
       ∀ input ∈ s, ∀ direction, direction ∈ (ProbComp.eval (handler (query input))).support →
-        HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input := by
-  obtain ⟨c, d, hle⟩ := hhandler.length_le
-  refine PolyRun.exists_size_answer_le_of_size_idx_le (bd := bd) (s := s) (query := query)
-    (allows := fun position answer => answer ∈ (ProbComp.eval (handler position)).support)
-    hanswer ⟨fun input => c * (HasSize.size bd.pos (query input) + 1) ^ d,
-      ((isPolyBounded_size bd.pos).mul_succ_pow c d).comp hquery,
-      fun input _ direction hdirection => hle (query input) _ ?_⟩
-  have hmem := (PMF.mem_support_map_iff (fun answer => (⟨query input, answer⟩ : p.Idx)) _ _).mpr
-    ⟨direction, hdirection, rfl⟩
-  rwa [← ProbComp.eval_map] at hmem
+        HasSize.size bd.out (answer (input, ⟨query input, direction⟩)) ≤ bound input :=
+  (InterfaceBoundary.isSized_of_isPPTOn (pos := bd.pos) (idx := bd.idx) handler
+    hhandler).exists_size_answer_le (bd := bd) hquery hanswer
 
 /-! ## Handlers with finitely many kinds of request -/
 

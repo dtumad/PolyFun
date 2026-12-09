@@ -12,6 +12,7 @@ module
 -- frontier: CslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.List
 
 public import PolyFun.Realizability.Silent
+public import PolyFun.Realizability.Sized
 public import PolyFun.Realizability.Substitute
 public import PolyFunFrontier.PFunctor.Free.Realization
 public import PolyFunFrontier.Realizability.Adequacy
@@ -74,6 +75,8 @@ substituted program over `q`.
   certificate of `handler.sum Handler.silent`.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.withSilent`:
   a polynomial run over `p` gives one with silent calls on the same domain.
+* `PFunctor.DynSystem.DynComputation.InterfaceBoundary.IsSized.withSilent`: a sized interface stays
+  sized at the silent encodings.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.isPPTOn`,
   `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.isPPTOn`: the handled program is
   strict PPT.
@@ -193,6 +196,23 @@ encodings of the positions and answer indices. -/
 abbrev Boundary.withSilent (bd : Boundary multiTapePolyTime p α β) :
     Boundary multiTapePolyTime (p + y.{0, 0}) α β :=
   bd.withInterface (encSilentPos bd.pos) (encSilentIdx bd.idx)
+
+/-- A sized interface stays sized at the silent encodings, under the answers of `allowsLeft allows`.
+This is `InterfaceBoundary.IsSized.sum` with the silent interface `y`, which has one answer index
+and so a constant bound. A call rule over `p + y` then takes the bound of `p` as its `out_le`. -/
+theorem InterfaceBoundary.IsSized.withSilent {bd : Boundary multiTapePolyTime p α β}
+    {allows : ∀ position, p.B position → Prop} (h : bd.interface.IsSized allows) :
+    bd.withSilent.interface.IsSized (allowsLeft allows) := by
+  have hsilent : Function.Injective fun _ : y.{0, 0}.Idx => () := by
+    rintro ⟨⟨⟩, ⟨⟩⟩ ⟨⟨⟩, ⟨⟩⟩ _
+    rfl
+  have : Finite y.{0, 0}.Idx := Finite.of_injective _ hsilent
+  exact InterfaceBoundary.IsSized.sum (allows := allowsLeft allows)
+    (ibQ := ⟨encUnit, (⟨fun _ => encUnit (), fun _ _ _ => hsilent rfl⟩ :
+      y.{0, 0}.Idx ↪ List Bool)⟩) h
+    (InterfaceBoundary.isSized_of_finite _ _) ComputableInPolyTime.id'
+    ((ComputableInPolyTime.sumInl bd.idx encUnit).of_enc_eq fun _ => rfl)
+    (ComputableInPolyTime.of_finite _)
 
 /-- At the silent encodings, `Lens.inl` into `p + y` is admissible once the position of an answer
 index of `p` is read in polynomial time. Its answer pullback is that of the identity lens of `p`

@@ -45,6 +45,8 @@ inverts encoding (`runWith_wordOracle_mapLens_ofCodec`). That is handler transpo
 
 ## Main statements
 
+* `PFunctor.DynSystem.DynComputation.typedBoundary.isSized`: a typed interface whose encoded
+  replies fit a cap computed in polynomial time is sized at the typed boundary.
 * `PFunctor.Lens.ofCodec_isAdmissible`: the lens of a codec is admissible into the standard word
   boundary.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableWithSilentOn.isOraclePPTOn_ofCodec`: a typed
@@ -167,6 +169,43 @@ theorem typedBoundary.computableInPolyTime_fst (query : Q ↪ List Bool) (input 
     polytime
   refine (hflat.comp (ComputableInPolyTime.of_eq (f := typedIndex c) fun _ => rfl)).of_enc_eq ?_
   rintro ⟨_ | _, _⟩ <;> rfl
+
+/-- The typed interface is sized at the typed boundary, under every relation, when each encoded
+reply fits a cap computed in unary in polynomial time from the query. The index of a call frames
+the query before the encoded reply, so its length is linear in the lengths of the query and the
+reply, and the cap is polynomial in the query. The index of a draw of `Fin (n + 1)` holds two
+numbers of at most `n` in unary. -/
+theorem typedBoundary.isSized {cap : Q → ℕ} (query : Q ↪ List Bool) (input : α ↪ List Bool)
+    (out : β ↪ List Bool) (hcap : ComputableInPolyTime cap query encUnary)
+    (hfits : ∀ q answer, (c.encodeReply q answer).length ≤ cap q)
+    (allows : ∀ position, (probOracle spec).B position → Prop) :
+    (typedBoundary c query input out).interface.IsSized allows := by
+  obtain ⟨c₁, d₁, hcapLe⟩ := Hom.isPolyBounded_size (C := multiTapePolyTime) hcap
+  refine ⟨Sum.elim (fun n => 3 * n + 2) fun q => 2 * (query q).length + cap q + 2,
+    IsPolyBounded.sumElim (C := multiTapePolyTime) ⟨3, 1, fun n => ?_⟩
+      ((((isPolyBounded_size (C := multiTapePolyTime) query).mul_succ_pow 2 1).add
+        ⟨c₁, d₁, hcapLe⟩).mono fun q => ?_), ?_⟩
+  · change 3 * n + 2 ≤ 3 * ((encUnary n).length + 1) ^ 1
+    simp only [encUnary_apply, List.length_replicate, pow_one]
+    omega
+  · have hlen : (encUnary (cap q)).length = cap q := List.length_replicate
+    change 2 * (query q).length + cap q + 2 ≤
+      2 * ((query q).length + 1) ^ 1 + (encUnary (cap q)).length
+    rw [pow_one]
+    omega
+  · rintro (n | q) answer -
+    · change (encSum (encPair encUnary encUnary) (encPair query encBits)
+          (Sum.inl (n, Fin.val (n := n + 1) answer))).length ≤ 3 * n + 2
+      simp only [length_encSum, length_encPair, Sum.elim_inl, encUnary_apply,
+        List.length_replicate]
+      have := (answer : Fin (n + 1)).isLt
+      omega
+    · change (encSum (encPair encUnary encUnary) (encPair query encBits)
+          (Sum.inr (q, c.encodeReply q answer))).length ≤ 2 * (query q).length + cap q + 2
+      simp only [length_encSum, length_encPair, Sum.elim_inr, encBits]
+      have := hfits q answer
+      simp only [Function.Embedding.refl_apply] at *
+      omega
 
 end Boundary
 
