@@ -112,9 +112,9 @@ theorem blowPrice_step_ne_top : blowPrice.step ≠ ⊤ :=
   ENat.one_ne_top
 
 /-- Time and size `2 ^ n`. -/
-@[expose] def expGrade : TimeGrade :=
-  ⟨⟨fun n => 2 ^ n, fun _ _ h => Nat.pow_le_pow_right two_pos h⟩,
-    ⟨fun n => 2 ^ n, fun _ _ h => Nat.pow_le_pow_right two_pos h⟩⟩
+@[expose] def expGrade : SizeGrade :=
+  ⟨fun n => 2 ^ n, fun n => 2 ^ n, fun _ _ h => Nat.pow_le_pow_right two_pos h,
+    fun _ _ h => Nat.pow_le_pow_right two_pos h⟩
 
 /-- The term `blowup x` realizes `blowup` at the grade `expGrade`. -/
 @[expose] def blowupRealizer :

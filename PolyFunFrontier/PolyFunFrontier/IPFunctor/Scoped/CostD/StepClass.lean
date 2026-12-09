@@ -42,7 +42,7 @@ D's data:
   results, and a pair is twice its first component plus one plus its second (`encSize_prod`).
 
 The pair law is where the factor `2` of a framed pair enters: the size of a pair of two arrows at
-`g₁` and `g₂` is `2 * g₁.size n + 1 + g₂.size n` (`TimeGrade.pair`). The grade is still
+`g₁` and `g₂` is `2 * g₁.size n + 1 + g₂.size n` (`SizeGrade.pair`). The grade is still
 polynomial, but a law that added the sizes would fail for encoded lengths.
 
 ## Into polynomial-time machines
@@ -132,7 +132,7 @@ variable (enc : ∀ g, B.den g ↪ List Bool) (π : Price B ℕ∞)
 first-order fragment with no calls realizes it at a grade whose time and size are polynomially
 bounded, for data sized by the length of its encoding. -/
 @[expose] def IsPolyArrow {a b : FOTy B.G} (f : a.den B.den → b.den B.den) : Prop :=
-  ∃ g : TimeGrade, Cslib.PolynomiallyBounded g.time ∧ Cslib.PolynomiallyBounded g.size ∧
+  ∃ g : SizeGrade, Cslib.PolynomiallyBounded g.time ∧ Cslib.PolynomiallyBounded g.size ∧
     GradedTimeAdm (E := Effect.empty B) (encSize enc) π (fun _ => 0) (fun _ _ => True) g
       fun x => pure (f x)
 
@@ -144,11 +144,11 @@ theorem IsPolyArrow.congr {f f' : a.den B.den → b.den B.den} (h : IsPolyArrow 
   exact ⟨g, ht, hs, ⟨r.congr fun x => by rw [hf]⟩⟩
 
 variable (enc π) in
-/-- The identity is a polynomial arrow, at the grade `1`. -/
+/-- The identity is a polynomial arrow, at the grade `0`. -/
 theorem isPolyArrow_id (a : FOTy B.G) : IsPolyArrow enc π fun x : a.den B.den => x :=
-  ⟨1, .const 0, .id, ⟨GradedRealizer.pure _ _ _ _ a⟩⟩
+  ⟨0, .const 0, .id, ⟨GradedRealizer.pure _ _ _ _ a⟩⟩
 
-/-- Polynomial arrows compose, at the grade `g₂ * step k * g₁` of the law of sequencing, with `k`
+/-- Polynomial arrows compose, at the grade `g₁ + step k + g₂` of the law of sequencing, with `k`
 the step price. -/
 theorem IsPolyArrow.comp (hstep : π.step ≠ ⊤) {f : a.den B.den → b.den B.den}
     {f' : b.den B.den → c.den B.den} (hf : IsPolyArrow enc π f) (hf' : IsPolyArrow enc π f') :
@@ -156,58 +156,59 @@ theorem IsPolyArrow.comp (hstep : π.step ≠ ⊤) {f : a.den B.den → b.den B.
   obtain ⟨g₁, ht₁, hs₁, ⟨r₁⟩⟩ := hf
   obtain ⟨g₂, ht₂, hs₂, ⟨r₂⟩⟩ := hf'
   have hk : π.step ≤ (π.step.toNat : ℕ∞) := (ENat.natCast_toNat hstep).ge
-  refine ⟨g₂ * TimeGrade.step π.step.toNat * g₁, ?_, ?_,
+  refine ⟨g₁ + SizeGrade.step π.step.toNat + g₂, ?_, ?_,
     ⟨(r₁.bind r₂ hk).congr fun x => pure_bind _ _⟩⟩
-  · exact TimeGrade.polynomiallyBounded_mul_time ht₁ hs₁
-      (TimeGrade.polynomiallyBounded_mul_time (.const _) .id ht₂)
-  · exact TimeGrade.polynomiallyBounded_mul_size hs₁
-      (TimeGrade.polynomiallyBounded_mul_size .id hs₂)
+  · exact SizeGrade.polynomiallyBounded_add_time
+      (SizeGrade.polynomiallyBounded_add_time ht₁ hs₁ (.const _))
+      (SizeGrade.polynomiallyBounded_add_size hs₁ .id) ht₂
+  · exact SizeGrade.polynomiallyBounded_add_size
+      (SizeGrade.polynomiallyBounded_add_size hs₁ .id) hs₂
 
 variable (enc π) in
-/-- The first projection is a polynomial arrow, at the grade `1`. -/
+/-- The first projection is a polynomial arrow, at the grade `0`. -/
 theorem isPolyArrow_fst (a b : FOTy B.G) :
     IsPolyArrow enc π fun x : (FOTy.prod a b).den B.den => x.1 :=
-  ⟨1, .const 0, .id, ⟨GradedRealizer.fst _ _ _ _ (isProdSize_encSize enc) a b⟩⟩
+  ⟨0, .const 0, .id, ⟨GradedRealizer.fst _ _ _ _ (isProdSize_encSize enc) a b⟩⟩
 
 variable (enc π) in
-/-- The second projection is a polynomial arrow, at the grade `1`. -/
+/-- The second projection is a polynomial arrow, at the grade `0`. -/
 theorem isPolyArrow_snd (a b : FOTy B.G) :
     IsPolyArrow enc π fun x : (FOTy.prod a b).den B.den => x.2 :=
-  ⟨1, .const 0, .id, ⟨GradedRealizer.snd _ _ _ _ (isProdSize_encSize enc) a b⟩⟩
+  ⟨0, .const 0, .id, ⟨GradedRealizer.snd _ _ _ _ (isProdSize_encSize enc) a b⟩⟩
 
-/-- The pair of two polynomial arrows is a polynomial arrow, at the grade `TimeGrade.pair g₁ g₂`,
+/-- The pair of two polynomial arrows is a polynomial arrow, at the grade `SizeGrade.pair g₁ g₂`,
 whose size `2 * g₁.size n + 1 + g₂.size n` carries the factor of a framed pair. -/
 theorem IsPolyArrow.pair {f₁ : a.den B.den → b.den B.den} {f₂ : a.den B.den → c.den B.den}
     (h₁ : IsPolyArrow enc π f₁) (h₂ : IsPolyArrow enc π f₂) :
     IsPolyArrow enc π (b := .prod b c) fun x => (f₁ x, f₂ x) := by
   obtain ⟨g₁, ht₁, hs₁, ⟨r₁⟩⟩ := h₁
   obtain ⟨g₂, ht₂, hs₂, ⟨r₂⟩⟩ := h₂
-  exact ⟨TimeGrade.pair g₁ g₂, ht₁.add ht₂, (((Cslib.PolynomiallyBounded.const 2).mul hs₁).add
+  exact ⟨SizeGrade.pair g₁ g₂, ht₁.add ht₂, (((Cslib.PolynomiallyBounded.const 2).mul hs₁).add
     (.const 1)).add hs₂, ⟨(r₁.pair (isProdSize_encSize enc) r₂).congr fun x => by simp⟩⟩
 
 variable (enc π) in
-/-- The left injection is a polynomial arrow, at the grade `TimeGrade.tag`. -/
+/-- The left injection is a polynomial arrow, at the grade `SizeGrade.tag`. -/
 theorem isPolyArrow_inl (a b : FOTy B.G) :
     IsPolyArrow enc π (b := .sum a b) fun x : a.den B.den => Sum.inl x :=
-  ⟨TimeGrade.tag, .const 0, Cslib.PolynomiallyBounded.id.add (.const 1),
+  ⟨SizeGrade.tag, .const 0, Cslib.PolynomiallyBounded.id.add (.const 1),
     ⟨GradedRealizer.inl _ _ _ _ (isSumSize_encSize enc) a b⟩⟩
 
 variable (enc π) in
-/-- The right injection is a polynomial arrow, at the grade `TimeGrade.tag`. -/
+/-- The right injection is a polynomial arrow, at the grade `SizeGrade.tag`. -/
 theorem isPolyArrow_inr (a b : FOTy B.G) :
     IsPolyArrow enc π (b := .sum a b) fun x : b.den B.den => Sum.inr x :=
-  ⟨TimeGrade.tag, .const 0, Cslib.PolynomiallyBounded.id.add (.const 1),
+  ⟨SizeGrade.tag, .const 0, Cslib.PolynomiallyBounded.id.add (.const 1),
     ⟨GradedRealizer.inr _ _ _ _ (isSumSize_encSize enc) a b⟩⟩
 
 /-- Case analysis on two polynomial arrows is a polynomial arrow, at the grade
-`TimeGrade.case k g₁ g₂`, with `k` the step price. -/
+`SizeGrade.case k g₁ g₂`, with `k` the step price. -/
 theorem IsPolyArrow.elim (hstep : π.step ≠ ⊤) {f₁ : a.den B.den → c.den B.den}
     {f₂ : b.den B.den → c.den B.den} (h₁ : IsPolyArrow enc π f₁) (h₂ : IsPolyArrow enc π f₂) :
     IsPolyArrow enc π (a := .sum a b) (Sum.elim f₁ f₂) := by
   obtain ⟨g₁, ht₁, hs₁, ⟨r₁⟩⟩ := h₁
   obtain ⟨g₂, ht₂, hs₂, ⟨r₂⟩⟩ := h₂
   have hk : π.step ≤ (π.step.toNat : ℕ∞) := (ENat.natCast_toNat hstep).ge
-  exact ⟨TimeGrade.case π.step.toNat g₁ g₂, (ht₁.max ht₂).add (.const _),
+  exact ⟨SizeGrade.case π.step.toNat g₁ g₂, (ht₁.max ht₂).add (.const _),
     (hs₁.max hs₂).add (.const 1), ⟨(r₁.elim (isSumSize_encSize enc) r₂ hk).congr fun x => by
       rcases x with x | x <;> rfl⟩⟩
 
@@ -215,16 +216,16 @@ variable (enc π) in
 /-- The constant unit is a polynomial arrow, at no time and the size of the unit. -/
 theorem isPolyArrow_unit (a : FOTy B.G) :
     IsPolyArrow enc π (b := .unit) fun _ : a.den B.den => PUnit.unit :=
-  ⟨TimeGrade.const 0 (encSize enc .unit PUnit.unit), .const 0, .const _,
+  ⟨SizeGrade.const 0 (encSize enc .unit PUnit.unit), .const 0, .const _,
     ⟨GradedRealizer.unit _ _ _ _ a⟩⟩
 
 variable (enc π) in
 /-- Distributing a pair over the sum in its first component is a polynomial arrow, at the grade
-`TimeGrade.distrib k`, with `k` the step price. -/
+`SizeGrade.distrib k`, with `k` the step price. -/
 theorem isPolyArrow_distrib (hstep : π.step ≠ ⊤) (a b c : FOTy B.G) :
     IsPolyArrow enc π (a := .prod (.sum a b) c) (b := .sum (.prod a c) (.prod b c)) fun x =>
       Sum.elim (fun l => Sum.inl (l, x.2)) (fun r => Sum.inr (r, x.2)) x.1 :=
-  ⟨TimeGrade.distrib π.step.toNat, .const _,
+  ⟨SizeGrade.distrib π.step.toNat, .const _,
     ((Cslib.PolynomiallyBounded.const 3).mul .id).add (.const 2),
     ⟨GradedRealizer.distrib _ _ _ _ (isSumSize_encSize enc) (isProdSize_encSize enc) a b c
       (ENat.natCast_toNat hstep).ge⟩⟩

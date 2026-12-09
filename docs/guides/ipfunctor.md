@@ -863,23 +863,25 @@ meaning is the denotation before a handler runs it, and a literal counts as one 
 of a composite is attained, and that the loops `iter k (λ s. s) x`, one for each literal `k`, are
 realizers at the times `k` with no single time for all of them.
 
-`CostD/GradedTimeAdm.lean` grades realizers by functions of the size of the input. A grade
-(`TimeGrade`) is a time and a size, both monotone functions `ℕ →o ℕ`. A realizer at the grade `g`
-(`GradedRealizer sz π q allows g f`) costs at most `g.time (sz a x)` at an input `x`, and each
-result of `f x` along the allowed answers has size at most `g.size (sz a x)`. The sizing `sz` of
-first-order data is a parameter, since a ground type has no length until an encoding is chosen.
-The grades form a monoid, a semidirect product: `(g₂ * g₁).time n = g₁.time n + g₂.time (g₁.size n)`
-and `(g₂ * g₁).size n = g₂.size (g₁.size n)`, with the unit of time `0` and size the identity.
+`CostD/GradedTimeAdm.lean` grades realizers by functions of the size of the input. A grade is
+CatCrypt-core's size-relative grade (`SizeGrade`): a time and a size, both monotone functions
+`ℕ → ℕ`. A realizer at the grade `g` (`GradedRealizer sz π q allows g f`) costs at most
+`g.time (sz a x)` at an input `x`, and each result of `f x` along the allowed answers has size at
+most `g.size (sz a x)`. The sizing `sz` of first-order data is a parameter, since a ground type has
+no length until an encoding is chosen. The grades form an additive monoid that is not commutative,
+with a diagrammatic sum: `g₁ + g₂` runs `g₁` first, so
+`(g₁ + g₂).time n = g₁.time n + g₂.time (g₁.size n)` and `(g₁ + g₂).size n = g₂.size (g₁.size n)`.
+The unit `0` has time `0` and size the identity.
 
-The laws of `GradedRealizer` hold with a bound `k` on the step price. `pure` is at `1`, and Kleisli
-composition at `g₂ * step k * g₁`. The coproduct is at `TimeGrade.case k g₁ g₂`, the larger time
+The laws of `GradedRealizer` hold with a bound `k` on the step price. `pure` is at `0`, and Kleisli
+composition at `g₁ + step k + g₂`. The coproduct is at `SizeGrade.case k g₁ g₂`, the larger time
 plus `k` and the larger size plus one, for a sizing in which the tag of a sum adds at most one
-(`IsSumSize`). With free steps the composite is at `g₂ * g₁`, so the arrows admissible at each grade
-form a category graded by the monoid. A positive step price leaves the product `g₂ * step k * g₁`
-without a unit (`TimeGrade.step_mul_ne_one`). The structural arrows have realizers too: the
-projections at `1`, the pair of two arrows at `TimeGrade.pair g₁ g₂`, the injections at
-`TimeGrade.tag`, case analysis at `TimeGrade.case k g₁ g₂`, the unit at a constant grade, and
-the distributive law at `TimeGrade.distrib k`. The pair law needs a sizing in which a pair is at
+(`IsSumSize`). With free steps the composite is at `g₁ + g₂`, so the arrows admissible at each grade
+form a category graded by the monoid. A positive step price leaves the composite `g₁ + step k + g₂`
+without a unit (`SizeGrade.add_step_ne_zero`). The structural arrows have realizers too: the
+projections at `0`, the pair of two arrows at `SizeGrade.pair g₁ g₂`, the injections at
+`SizeGrade.tag`, case analysis at `SizeGrade.case k g₁ g₂`, the unit at a constant grade, and
+the distributive law at `SizeGrade.distrib k`. The pair law needs a sizing in which a pair is at
 most twice its first component plus one plus its second (`IsProdSize`). The factor `2` is the cost
 of a framed first component, and the length of such an encoding meets the bound with equality.
 [`GradedTimeAdm`](../../PolyFunTest/IPFunctor/Scoped/CostD/GradedTimeAdm.lean) doubles a word twice.
@@ -912,7 +914,7 @@ realizer between first-order arities the same way, with data sized by the length
 polynomially bounded, the handled arrow is strict PPT under the same hypotheses. The time of the
 grade grows with the input, so the price and call hypotheses do not bound the results by a
 constant. Composite grades of polynomial grades are polynomial
-(`TimeGrade.polynomiallyBounded_mul_time`). One graded realizer is one term, so a family whose
+(`SizeGrade.polynomiallyBounded_add_time`). One graded realizer is one term, so a family whose
 parameter is part of the input is uniform. A family with one term for each value of the
 parameter, as in CatCrypt-core, stays non-uniform at these grades.
 [`CostDGradedTimeAdm`](../../PolyFunFrontier/PolyFunFrontierTest/CostDGradedTimeAdm.lean) certifies
