@@ -45,6 +45,7 @@ defined in terms of the other.
 * `PFunctor.DynSystem.IsRealizableBy`: some realization exists.
 * `PFunctor.Lens.IsDynAdmissible`: admissibility data for transporting a realization along a
   lens.
+* `PFunctor.DynSystem.Realization.wrap`: the realization of a system wrapped along such a lens.
 
 ## Main statements
 
@@ -219,20 +220,20 @@ structure _root_.PFunctor.Lens.IsDynAdmissible
     pull? (position, ⟨lens.toFunA position, direction⟩) =
       some ⟨position, lens.toFunB position direction⟩
 
-/-- Interface transport along an admissible lens preserves structural
-realizability. -/
-theorem IsRealizableBy.wrap {C : StepClass.{u, v}} [P : C.HasProd]
-    [O : C.HasOption]
+/-- Interface transport of a realization along an admissible lens. The state representation is
+unchanged; the update pulls the outer index back to a source index at the exposed position and
+steps the source realization with it. -/
+def Realization.wrap {C : StepClass.{u, v}} [P : C.HasProd] [O : C.HasOption]
     {source : Boundary C p} {target : Boundary C q} {system : DynSystem State p}
-    {lens : Lens p q} (hlens : lens.IsDynAdmissible C source target)
-    (h : IsRealizableBy C source system) :
-    IsRealizableBy C target (system.wrap lens) := by
-  obtain ⟨R⟩ := h
-  refine ⟨⟨R.state, ?_,
-    (fun input => (hlens.pull? (system.expose input.1, input.2)).bind
-      fun sourceIndex => R.update? (input.1, sourceIndex)), ?_, ?_⟩⟩
-  · exact (C.comp_mem R.expose_mem hlens.onPos).congr fun _ => rfl
-  · have hpull : C.Hom (P.prod R.state target.idx) (O.option source.idx)
+    {lens : Lens p q} (R : Realization C source system)
+    (hlens : lens.IsDynAdmissible C source target) :
+    Realization C target (system.wrap lens) where
+  state := R.state
+  expose_mem := (C.comp_mem R.expose_mem hlens.onPos).congr fun _ => rfl
+  update? input := (hlens.pull? (system.expose input.1, input.2)).bind
+    fun sourceIndex => R.update? (input.1, sourceIndex)
+  update_mem := by
+    have hpull : C.Hom (P.prod R.state target.idx) (O.option source.idx)
         fun input => hlens.pull? (system.expose input.1, input.2) := by
       exact (C.comp_mem (P.map_mem R.expose_mem (C.id_mem target.idx))
         hlens.onPull).congr fun _ => rfl
@@ -244,7 +245,7 @@ theorem IsRealizableBy.wrap {C : StepClass.{u, v}} [P : C.HasProd]
         fun input => R.update? (input.2, input.1) := by
       exact (C.comp_mem (P.swap_mem source.idx R.state) R.update_mem).congr fun _ => rfl
     exact C.comp_mem hpullState (O.obindCtx_mem hupdate)
-  · intro state direction
+  update?_enabled state direction := by
     change q.B (lens.toFunA (system.expose state)) at direction
     change (hlens.pull? (system.expose state,
       ⟨lens.toFunA (system.expose state), direction⟩)).bind
@@ -252,6 +253,16 @@ theorem IsRealizableBy.wrap {C : StepClass.{u, v}} [P : C.HasProd]
       some ((system.wrap lens).update state direction)
     rw [hlens.pull?_enabled, Option.bind_some, R.update?_enabled]
     exact congrArg some (wrap_update lens system state direction).symm
+
+/-- Interface transport along an admissible lens preserves structural
+realizability. -/
+theorem IsRealizableBy.wrap {C : StepClass.{u, v}} [C.HasProd] [C.HasOption]
+    {source : Boundary C p} {target : Boundary C q} {system : DynSystem State p}
+    {lens : Lens p q} (hlens : lens.IsDynAdmissible C source target)
+    (h : IsRealizableBy C source system) :
+    IsRealizableBy C target (system.wrap lens) :=
+  let ⟨R⟩ := h
+  ⟨R.wrap hlens⟩
 
 end DynSystem
 
