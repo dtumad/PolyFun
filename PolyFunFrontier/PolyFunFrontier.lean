@@ -12,3 +12,4 @@ public import PolyFunFrontier.Realizability.Adequacy.Sigma
 public import PolyFunFrontier.Realizability.MultiTape
 public import PolyFunFrontier.Realizability.MultiTape.Loop
 public import PolyFunFrontier.ToCslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sigma
+public import PolyFunFrontier.ToCslibFrontier.Computability.Probabilistic.CoinTape
