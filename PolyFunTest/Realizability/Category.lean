@@ -35,7 +35,7 @@ abbrev nat : KleisliRep polySize counter := ⟨ℕ, id⟩
 
 /-- Ask `n` and return `n` plus the answer. -/
 def addAnswer : nat ⟶ nat :=
-  ⟨fun n => FreeM.lift (P := counter) n >>= fun direction => pure (n + direction)⟩
+  ⟨fun n : ℕ => FreeM.lift (P := counter) n >>= fun direction => pure (n + direction)⟩
 
 /-- Substituting `twoStep` into `addAnswer ≫ addAnswer` has a polynomial run with silent calls. -/
 example : polyRunSilent silentPos silentIdx allows
