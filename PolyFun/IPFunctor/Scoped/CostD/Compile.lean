@@ -56,6 +56,8 @@ evaluation with each tick a visible step, already for a term that makes no calls
   run with silent calls on the environments within a polynomial budget.
 * `IPFunctor.CostD.Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le`: compilation to a
   polynomial run with silent calls.
+* `IPFunctor.CostD.Tm.isPolyRealizableWithSilentOn_toData_den_of_costUnder_le`: the same for a term
+  whose input and result are the data of first-order arities.
 
 ## Implementation notes
 
@@ -606,6 +608,47 @@ theorem Tm.FirstOrder.isPolyRealizableWithSilentOn {Γ : List (Ty B.G)} {a : Ty 
     hM
 
 include hnat hconst htag hcall hanswer hrounds hcallOut in
+/-- **Compilation of D to polynomial runs with silent calls, at first-order arities.** The form of
+`Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` for a term whose input and result are the
+data of first-order arities `a` and `b`, represented structurally (`LeafRepr.data`): under the same
+hypotheses, the denotation of `t`, read back as data (`Val.toData`), has a polynomial run with
+silent calls on every input. The input is converted to a first-order value and the result back to
+data by admissible maps (`LeafRepr.ofData_mem`, `LeafRepr.toData_mem`). -/
+theorem Tm.isPolyRealizableWithSilentOn_toData_den_of_costUnder_le {a b : FOTy B.G}
+    (t : Tm E [.nat, a.toTy] b.toTy) (ht : t.FirstOrder)
+    (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      C.Hom (ρ.data a) (ρ.data b) (B.apply p))
+    (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      ∃ c : ℕ, ∀ x : a.den B.den, (ρ.leafMaxData b (B.apply p x) : ℕ∞) ≤ π.prim p x + c)
+    {bound : ℕ × a.den B.den → ℕ}
+    (hpoly : StepClass.IsPolyBounded (P.prod ρ.nat (ρ.data a)) bound)
+    (hcost : ∀ p : ℕ × a.den B.den,
+      FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (t.eval π (counterDataEnv p.1 p.2)) ≤
+        (bound p : ℕ∞)) :
+    IsPolyRealizableWithSilentOn C
+      (⟨P.prod ρ.nat (ρ.data a), ρ.data b, interface.pos, interface.idx⟩ :
+        Boundary C (E.toPFunctor + PFunctor.y) (ℕ × a.den B.den) (b.den B.den))
+      allows Set.univ fun p => Val.toData b <$> t.den (counterDataEnv p.1 p.2) := by
+  have hΓ : Ty.FirstOrderCtx [Ty.nat, a.toTy] := ⟨trivial, a.firstOrder_toTy, trivial⟩
+  -- The budget of an environment is the bound at its counter and the data of its input.
+  have hM : StepClass.IsPolyBounded (ρ.env _ hΓ)
+      fun η : FOEnv B [.nat, a.toTy] => bound (η.1, FOVal.toData a η.2.1) :=
+    hpoly.comp (P.pair_mem (P.fst_mem _ _)
+      (C.comp_mem (C.comp_mem (P.snd_mem _ _) (P.fst_mem _ _)) (ρ.toData_mem a)))
+  have hinput : C.Hom (P.prod ρ.nat (ρ.data a)) (ρ.env _ hΓ)
+      fun p : ℕ × a.den B.den => (p.1, FOVal.ofData a p.2, PUnit.unit) :=
+    P.pair_mem (P.fst_mem _ _)
+      (P.pair_mem (C.comp_mem (P.snd_mem _ _) (ρ.ofData_mem a)) (hconst _ _ _))
+  refine ((((ht.isPolyRealizableWithSilentOn C ρ interface hnat hconst htag hcall hanswer π q
+    allows hrounds hcallOut hprim hprimOut hΓ b.firstOrder_toTy hM).mapResult
+      (ρ.toData_mem b)).precomp hinput).mono fun p _ =>
+      FreeM.isChargeBoundUnder_of_costUnder_le ?_).congr fun p => ?_
+  · rw [zero_add, toEnv_counterDataEnv, FOVal.toData_ofData]
+    exact hcost p
+  · rw [toEnv_counterDataEnv, Functor.map_map]
+    exact congrArg (· <$> _) (funext (FOVal.toData_toFO b b.firstOrder_toTy))
+
+include hnat hconst htag hcall hanswer hrounds hcallOut in
 /-- **Compilation of D to polynomial runs with silent calls.** Let `t` be a fixed term of
 the first-order fragment of D, with a counter and one ground input. Suppose that a step class
 represents the leaves of its values (`ρ`) and the counters, by sizes monotone in the count, and
@@ -676,20 +719,10 @@ theorem Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le {gIn gOut : B.G}
     IsPolyRealizableWithSilentOn C
       (⟨P.prod ρ.nat (ρ.ground gIn), ρ.ground gOut, interface.pos, interface.idx⟩ :
         Boundary C (E.toPFunctor + PFunctor.y) (ℕ × B.den gIn) (B.den gOut))
-      allows Set.univ fun p => t.den (counterEnv p.1 p.2) := by
-  have hΓ : Ty.FirstOrderCtx [Ty.nat, Ty.base gIn] := ⟨trivial, trivial, trivial⟩
-  -- The budget of an environment is the bound at its counter and its input.
-  have hM : StepClass.IsPolyBounded (ρ.env _ hΓ)
-      fun η : FOEnv B [.nat, .base gIn] => bound (η.1, η.2.1) :=
-    hpoly.comp (P.pair_mem (P.fst_mem _ _) (C.comp_mem (P.snd_mem _ _) (P.fst_mem _ _)))
-  have hinput : C.Hom (P.prod ρ.nat (ρ.ground gIn)) (ρ.env _ hΓ)
-      fun p : ℕ × B.den gIn => (p.1, p.2, PUnit.unit) :=
-    P.pair_mem (P.fst_mem _ _) (P.pair_mem (P.snd_mem _ _) (hconst _ _ _))
-  refine (((ht.isPolyRealizableWithSilentOn C ρ interface hnat hconst htag hcall hanswer π q allows
-    hrounds hcallOut hprim hprimOut hΓ trivial hM).precomp hinput).mono fun p _ =>
-      FreeM.isChargeBoundUnder_of_costUnder_le ?_).congr fun p => id_map _
-  rw [zero_add]
-  exact hcost p
+      allows Set.univ fun p => t.den (counterEnv p.1 p.2) :=
+  (Tm.isPolyRealizableWithSilentOn_toData_den_of_costUnder_le C ρ interface hnat hconst htag hcall
+    hanswer π q allows hrounds hcallOut (a := .base gIn) (b := .base gOut) t ht hprim hprimOut
+    hpoly hcost).congr fun _ => id_map _
 
 end Compile
 

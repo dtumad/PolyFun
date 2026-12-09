@@ -28,9 +28,10 @@ type, related arguments go to programs related by `FreeRel` after relabelling al
 of a first-order arity it relates the values with the same data (`lRel_toTy_iff`), so a primitive
 and a call send related arguments to related results. It holds for any two runners whose steps and
 calls agree along the lens (`Tm.restrict_rel`), and at a ground type it is an equation for the
-denotation (`Tm.den_restrict`) and for the evaluator (`Tm.eval_restrict`). So the restricted term
-costs what the term costs, with the call charges and the allowed answers read through the inclusion
-(`Tm.costUnder_eval_restrict`).
+denotation (`Tm.den_restrict`) and for the evaluator (`Tm.eval_restrict`). At a first-order arity
+the two denotations are equal once read back as data (`Tm.map_toData_den_restrict`). The cost does
+not read the results, so at every type the restricted term costs what the term costs, with the call
+charges and the allowed answers read through the inclusion (`Tm.costUnder_eval_restrict`).
 
 ## Main definitions
 
@@ -48,8 +49,9 @@ costs what the term costs, with the call charges and the allowed answers read th
 * `IPFunctor.CostD.Tm.restrict_rel`: the restricted term and the term are related along a lens.
 * `IPFunctor.CostD.Tm.den_restrict`, `IPFunctor.CostD.Tm.eval_restrict`: at a ground type, the
   relabelled reading of the restricted term is the reading of the term.
-* `IPFunctor.CostD.Tm.costUnder_eval_restrict`: at a ground type, the restricted term costs what
-  the term costs.
+* `IPFunctor.CostD.Tm.map_toData_den_restrict`: at a first-order arity, the same holds of the
+  denotations read back as data.
+* `IPFunctor.CostD.Tm.costUnder_eval_restrict`: the restricted term costs what the term costs.
 -/
 
 public section
@@ -453,11 +455,38 @@ theorem eval_restrict {Γ : List (Ty B.G)} {g : B.G} (t : Tm E Γ (.base g)) (h 
       t.eval π ζ :=
   freeRel_eq_iff.1 (restrict_rel _ π (fun _ => rfl) (fun _ _ => rfl) t h hη)
 
-/-- At a ground type, the cost of the evaluation of the restricted term, with the call charges and
-the allowed answers read through the inclusion, is the cost of the evaluation of the term, in
-related environments. -/
-theorem costUnder_eval_restrict [AddMonoid ω] [CompleteLattice ω] {Γ : List (Ty B.G)} {g : B.G}
-    (t : Tm E Γ (.base g)) (h : t.queries ⊆ K) (q : E.toPFunctor.A → ω)
+/-- At a first-order arity, the denotation of the restricted term with its calls relabelled along
+the inclusion, read back as data, is the denotation of the term read back as data, in related
+environments. At a ground code this is `Tm.den_restrict`. -/
+theorem map_toData_den_restrict {Γ : List (Ty B.G)} {b : FOTy B.G} (t : Tm E Γ b.toTy)
+    (h : t.queries ⊆ K) {η' : Env (Val B (E.restrict K).toPFunctor) Γ}
+    {ζ : Env (Val B E.toPFunctor) Γ} (hη : Env.LiftRel (LRel (E.inclLens K)) η' ζ) :
+    Val.toData b <$> ((t.restrict h).den η').mapLens (E.inclLens K) =
+      Val.toData b <$> t.den ζ := by
+  have hrel := ((restrict_rel (M' := Runner.untimed (E.restrict K)) (M := Runner.untimed E)
+    (E.inclLens K) (Price.unit B) (fun _ => rfl) (fun _ _ => rfl) t h hη).mono
+    fun _ _ hv => (lRel_toTy_iff _).mp hv).bind (S := fun v d => Val.toData b v = d)
+    (f := Pure.pure) (g := fun w => Pure.pure (Val.toData b w)) fun _ _ hv => .pure hv
+  rw [freeRel_graph_iff, PFunctor.FreeM.bind_pure] at hrel
+  exact hrel.trans (PFunctor.FreeM.bind_pure_comp _ _)
+
+/-- Related programs cost the same: the cost does not read the results. -/
+private theorem costUnder_eq_of_freeRel {Q : PFunctor.{u, u}} {α β : Type u} [Add ω] [Zero ω]
+    [CompleteLattice ω] {c : Q.A → ω} {allows : (x : Q.A) → Q.B x → Prop} {R : α → β → Prop}
+    {x : PFunctor.FreeM Q α} {y : PFunctor.FreeM Q β} (hxy : FreeRel Q R x y) :
+    FreeM.costUnder c allows x = FreeM.costUnder c allows y := by
+  induction hxy with
+  | pure _ => rfl
+  | liftBind a _ ih =>
+    change c a + _ = c a + _
+    exact congrArg (c a + ·) (iSup_congr fun d => iSup_congr fun _ => ih d)
+
+/-- The cost of the evaluation of the restricted term, with the call charges and the allowed answers
+read through the inclusion, is the cost of the evaluation of the term, in related environments, at
+every type: the two evaluations are related along the inclusion (`Tm.restrict_rel`), and the cost
+does not read the results. -/
+theorem costUnder_eval_restrict [AddMonoid ω] [CompleteLattice ω] {Γ : List (Ty B.G)} {a : Ty B.G}
+    (t : Tm E Γ a) (h : t.queries ⊆ K) (q : E.toPFunctor.A → ω)
     (allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop)
     {η' : Env (Val B (Ticked (E.restrict K).toPFunctor ω)) Γ}
     {ζ : Env (Val B (Ticked E.toPFunctor ω)) Γ}
@@ -465,7 +494,10 @@ theorem costUnder_eval_restrict [AddMonoid ω] [CompleteLattice ω] {Γ : List (
     FreeM.costUnder (Sum.elim (q ∘ (E.inclLens K).toFunA) id)
         (allowsLeft fun x => allows ((E.inclLens K).toFunA x)) ((t.restrict h).eval π η') =
       FreeM.costUnder (Sum.elim q id) (allowsLeft allows) (t.eval π ζ) := by
-  rw [← eval_restrict π t h hη, FreeM.costUnder_mapLens]
+  have hrel : FreeRel _ _ (((t.restrict h).eval π η').mapLens
+      ((E.inclLens K).sumMap (PFunctor.Lens.id _))) (t.eval π ζ) :=
+    restrict_rel _ π (fun _ => rfl) (fun _ _ => rfl) t h hη
+  rw [← costUnder_eq_of_freeRel hrel, FreeM.costUnder_mapLens]
   congr 1
   · funext x
     rcases x with x | w <;> rfl

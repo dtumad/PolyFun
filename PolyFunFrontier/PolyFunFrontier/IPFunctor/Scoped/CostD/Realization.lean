@@ -42,7 +42,10 @@ leaf is at most as long as the encoding of the data that holds it. The hypothese
 encoded results and answers therefore give those of
 `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` on their largest leaves.
 
-The term takes a counter (`.nat`) and one ground input. The counter's encoding is a parameter that
+The term takes a counter (`.nat`) and one ground input. `isPPTOn_toData_den_of_costUnder_le` is the
+same statement for an input and a result that are the data of first-order arities `a` and `b`,
+encoded by `encData enc`, with the denotation read back as data; `isPPTOn_den_of_costUnder_le` is
+its case at ground codes. The counter's encoding is a parameter that
 meets `StepClass.IsNatRep`, such as unary (`StepClass.isNatRep_encUnary`) or binary
 (`StepClass.isNatRep_encNat`) numbers. In unary, a count is at most its length, which bounds the
 rounds of a loop; otherwise the cost bound does, since each round costs its step. The cost bound
@@ -63,6 +66,8 @@ argument about the statement, not a theorem of this file.
 
 * `IPFunctor.CostD.isPPTOn_den_of_costUnder_le`: a fixed first-order term of D whose cost over the
   handler's answers is polynomial is strict PPT after handling, under the hypotheses above.
+* `IPFunctor.CostD.isPPTOn_toData_den_of_costUnder_le`: the same for a term whose input and result
+  are the data of first-order arities.
 * `IPFunctor.CostD.TimeRealizer.isPPTOn`, `IPFunctor.CostD.TimeAdm.isPPTOn`: an arrow admissible
   at a constant time is strict PPT after handling, under the same hypotheses.
 * `IPFunctor.CostD.GradedRealizer.isPPTOn`, `IPFunctor.CostD.GradedTimeAdm.isPPTOn`: an arrow
@@ -76,7 +81,7 @@ argument about the statement, not a theorem of this file.
 
 ## Implementation notes
 
-The proof applies `Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le` at
+The proof applies `Tm.isPolyRealizableWithSilentOn_toData_den_of_costUnder_le` at
 `StepClass.multiTapePolyTime` and reads the run through `IsPolyRealizableWithSilentOn.isPPTOn`. The
 effect signature may have infinitely many operations, but the term calls finitely many
 (`Tm.queries_finite`), so it is a term over those operations (`Tm.restrict`). These operations are
@@ -85,9 +90,9 @@ each of them give the handler certificate and the maps that calls use (`SigmaAcc
 and through `SigmaAccess.exists_answer_silent` the answer map of a call at the silent encoding. The
 restricted term costs what the term costs, with the charges and the allowed answers read through the
 inclusion of its operations (`Tm.costUnder_eval_restrict`), and applies only the term's primitives
-(`Tm.prims_restrict_subset`). Its denotation, relabelled along the inclusion, is the term's
-(`Tm.den_restrict`). The handler pulled back along the inclusion handles it as the handler handles
-the term (`Handler.liftM_mapLens`).
+(`Tm.prims_restrict_subset`). Its denotation, relabelled along the inclusion and read back as data,
+is the term's (`Tm.map_toData_den_restrict`). The handler pulled back along the inclusion handles it
+as the handler handles the term (`Handler.liftM_mapLens`).
 
 `PolyFunFrontierTest/CostDCompile.lean` tests the hypotheses: loops that meet all of them, at unary
 counts with and without a step price and at binary counts, and a doubling loop that meets all but
@@ -99,13 +104,13 @@ lengths of their arguments.
 
 ## Arrows admissible at a constant time
 
-`TimeRealizer.isPPTOn` reads an arrow between ground codes realized at a constant time `n`
-(`TimeRealizer`) as a term with a counter that it ignores: the realizer's term weakened to the
-context `[.nat, .base gIn]`. With unary counters and the constant bound `n`, which is polynomial,
-`isPPTOn_den_of_costUnder_le` makes the handled arrow strict PPT. It needs that theorem's
-hypotheses on the primitives the realizer applies and the operations it calls, and the realizer's
-cost must be taken over answers that include those the handler can give. The proof uses the grade
-only as a polynomial bound, and is shared with the graded form below.
+`TimeRealizer.isPPTOn` reads an arrow between the data of first-order arities `a` and `b` realized
+at a constant time `n` (`TimeRealizer`) as a term with a counter that it ignores: the realizer's
+term weakened to the context `[.nat, a.toTy]`. With unary counters and the constant bound `n`,
+which is polynomial, `isPPTOn_toData_den_of_costUnder_le` makes the handled arrow strict PPT. It
+needs that theorem's hypotheses on the primitives the realizer applies and the operations it calls,
+and the realizer's cost must be taken over answers that include those the handler can give. The
+proof uses the grade only as a polynomial bound, and is shared with the graded form below.
 `PolyFunFrontierTest/CostDTimeAdm.lean` tests an arrow that applies a primitive.
 
 Under the price hypothesis `hprimOut` and the call hypothesis `hcallOut`, a constant time `n` also
@@ -133,12 +138,12 @@ its counter is strict PPT with unary counters
 the length of the encoding `encData enc`. Let the time of the grade be polynomially bounded
 (`Cslib.PolynomiallyBounded g.time`). Then the bound `g.time` at the length of the encoded input is
 polynomial in the length of the encoded pair of a counter and the input. So
-`isPPTOn_den_of_costUnder_le` makes the handled arrow strict PPT under the same hypotheses. The size
-of the grade does not enter: it is what the law of sequencing reads to grade a composite. The time
-`g₁.time n + (k + g₂.time (g₁.size n))` of the composite `g₂ * step k * g₁` is polynomially bounded
-when `g₁.time`, `g₁.size` and `g₂.time` are (`TimeGrade.polynomiallyBounded_mul_time`, applied to
-`g₂ * step k` and `g₁`). `encSize enc` is a sizing for the coproduct law (`isSumSize_encSize`),
-since `encSum` adds one tag bit.
+`isPPTOn_toData_den_of_costUnder_le` makes the handled arrow strict PPT under the same hypotheses.
+The size of the grade does not enter: it is what the law of sequencing reads to grade a composite.
+The time `g₁.time n + (k + g₂.time (g₁.size n))` of the composite `g₂ * step k * g₁` is
+polynomially bounded when `g₁.time`, `g₁.size` and `g₂.time` are
+(`TimeGrade.polynomiallyBounded_mul_time`, applied to `g₂ * step k` and `g₁`). `encSize enc` is a
+sizing for the coproduct law (`isSumSize_encSize`), since `encSum` adds one tag bit.
 
 A grade in the size of the input removes the constant bound on results. Under `hprimOut` and
 `hcallOut`, the time of the grade still bounds the length of what each primitive and call returns,
@@ -212,6 +217,97 @@ private theorem leafMaxData_le_length (enc : ∀ g, B.den g ↪ List Bool)
 /-! ## The statement -/
 
 open DynSystem.DynComputation StepClass in
+/-- **Realization of D's cost bound, at first-order arities.** A fixed first-order term of D whose
+input and result are the data of first-order arities `a` and `b`, encoded by `encData enc`, is
+strict PPT after handling, read back as data, under the hypotheses of
+`isPPTOn_den_of_costUnder_le`. The proof is that of `isPPTOn_den_of_costUnder_le` through
+`Tm.isPolyRealizableWithSilentOn_toData_den_of_costUnder_le`, with the restricted term read back as
+data (`Tm.map_toData_den_restrict`). -/
+theorem isPPTOn_toData_den_of_costUnder_le
+    (enc : ∀ g, B.den g ↪ List Bool) {encCount : ℕ ↪ List Bool}
+    (hcount : IsNatRep (C := multiTapePolyTime) encCount)
+    (H : Handler Cslib.ProbComp E.toPFunctor)
+    {a b : FOTy B.G} (t : Tm E [.nat, a.toTy] b.toTy) (ht : t.FirstOrder)
+    (hH : ∀ e ∈ t.queries,
+      IsPPTOn (encData enc (E.dom e)) (encData enc (E.cod e)) fun x => H ⟨e, x⟩)
+    (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      ComputableInPolyTime (B.apply p) (encData enc a) (encData enc b))
+    (π : Price B ℕ∞) (q : E.toPFunctor.A → ℕ∞)
+    (hrounds : 1 ≤ π.step ∨ ∀ n : ℕ, n ≤ (encCount n).length)
+    (hprimOut : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
+      ∃ c : ℕ, ∀ x : a.den B.den, ((encData enc b (B.apply p x)).length : ℕ∞) ≤ π.prim p x + c)
+    (hcallOut : ∀ e ∈ t.queries, ∃ c : ℕ,
+      ∀ (x : (E.dom e).den B.den) (y : (E.cod e).den B.den),
+        y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
+          ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c)
+    {bound : ℕ × a.den B.den → ℕ}
+    (hpoly : PolyBounded (fun p => (encPair encCount (encData enc a) p).length) bound)
+    (hcost : ∀ p : ℕ × a.den B.den,
+      FreeM.costUnder (Sum.elim q id)
+        (allowsLeft fun x y => y ∈ (Cslib.ProbComp.eval (H x)).support)
+        (t.eval π (counterDataEnv p.1 p.2)) ≤ (bound p : ℕ∞)) :
+    IsPPTOn (encPair encCount (encData enc a)) (encData enc b)
+      fun p => (Val.toData b <$> t.den (counterDataEnv p.1 p.2)).liftM H := by
+  classical
+  have : Finite t.queries := t.queries_finite.to_subtype
+  -- The operations the term calls are the kinds of request; each is answered as `H` answers it.
+  let procedure (k : t.queries) :
+      Handler Cslib.ProbComp (monomial ((E.dom k.1).den B.den) ((E.cod k.1).den B.den)) :=
+    ⟨fun x => H ⟨k.1, x⟩⟩
+  have access := SigmaAccess.of_isPPTOn (encFinite t.queries)
+    (encPayload := fun k => encData enc (E.dom k.1))
+    (encAnswer := fun k => encData enc (E.cod k.1)) (procedure := procedure) fun k => hH k.1 k.2
+  let pos := encSigma (encFinite t.queries) fun k => encData enc (E.dom k.1)
+  let bd : Boundary multiTapePolyTime (E.restrict t.queries).toPFunctor (ℕ × a.den B.den)
+      (b.den B.den) :=
+    ⟨encPair encCount (encData enc a), encData enc b, pos,
+      encSigmaIdx pos fun k => encData enc (E.cod k.1)⟩
+  have hdata := data_eq_encData enc encCount
+  -- The restricted term costs what the term costs, over the answers `H` can give.
+  have hcost' : ∀ p : ℕ × a.den B.den,
+      FreeM.costUnder (Sum.elim (q ∘ (E.inclLens t.queries).toFunA) id)
+        (allowsLeft fun x d => d ∈ (Cslib.ProbComp.eval (Handler.sigma procedure x)).support)
+        ((t.restrict subset_rfl).eval π (counterDataEnv p.1 p.2)) ≤ (bound p : ℕ∞) := fun p => by
+    have h := Tm.costUnder_eval_restrict π t subset_rfl q
+      (fun x y => y ∈ (Cslib.ProbComp.eval (H x)).support)
+      (liftRel_lRel_toEnv _ [.nat, a.toTy] (p.1, FOVal.ofData a p.2, PUnit.unit))
+    rw [toEnv_counterDataEnv, toEnv_counterDataEnv] at h
+    exact h.trans_le (hcost p)
+  have hrun := Tm.isPolyRealizableWithSilentOn_toData_den_of_costUnder_le multiTapePolyTime.{0}
+    (E := E.restrict t.queries)
+    ⟨enc, encCount, encUnit⟩ ⟨encSilentPos bd.pos, encSilentIdx bd.idx⟩ hcount
+    (fun _ _ value => ComputableInPolyTime.const value)
+    (fun _ _ => Lens.isAdmissible_id_multiTapePolyTime _
+      (computableInPolyTime_fst_silent access.position))
+    (fun k => by
+      rw [hdata]
+      exact (ComputableInPolyTime.sumInl _ encUnit).comp (access.request k))
+    (fun k => by
+      simp only [hdata]
+      exact access.exists_answer_silent k) π _ _ hrounds
+    (fun e => (hcallOut e.1 e.2).imp fun _ hc x d hd =>
+      (Nat.cast_le.2 (leafMaxData_le_length enc encCount _ d)).trans (hc x d hd))
+    (t.restrict subset_rfl) (ht.restrict subset_rfl)
+    (fun p hp => by
+      rw [hdata, hdata]
+      exact hprim p (Tm.prims_restrict_subset t subset_rfl hp))
+    (fun p hp => (hprimOut p (Tm.prims_restrict_subset t subset_rfl hp)).imp fun _ hc x =>
+      (Nat.cast_le.2 (leafMaxData_le_length enc encCount _ _)).trans (hc x))
+    (by rw [hdata]; exact hpoly.exists_le) hcost'
+  rw [hdata, hdata] at hrun
+  -- `H` pulled back along the inclusion is the handler of the kinds.
+  have hcomap : H.comapLens (E.inclLens t.queries) = Handler.sigma procedure := by
+    ext x
+    exact id_map _
+  refine (IsPolyRealizableWithSilentOn.isPPTOn (bd := bd) _ access.isPPTOn hrun).congr
+    fun p => ?_
+  have hη := liftRel_lRel_toEnv (E.inclLens t.queries) [.nat, a.toTy]
+    (p.1, FOVal.ofData a p.2, PUnit.unit)
+  rw [toEnv_counterDataEnv, toEnv_counterDataEnv] at hη
+  rw [← Tm.map_toData_den_restrict t subset_rfl hη, FreeM.liftM_map, FreeM.liftM_map,
+    Handler.liftM_mapLens, hcomap]
+
+open DynSystem.DynComputation StepClass in
 /-- **Realization of D's cost bound.** A fixed first-order term of D, whose primitives are
 computable in deterministic polynomial time and whose handler is strict PPT, whose counts are at
 most the lengths of their encodings or whose step costs at least one, whose prices cover the length
@@ -223,8 +319,9 @@ loops. The primitives are certified and priced, and the handler is certified and
 its answers, only at the primitives the term applies and the operations it calls, each operation on
 the encodings of its arities; only those finitely many operations are encoded as positions.
 
-At binary counts only the step price meets `hrounds`, and then, by an argument in the module
-docstring, the term's result does not depend on its counter. -/
+This is `isPPTOn_toData_den_of_costUnder_le` at ground codes. At binary counts only the step price
+meets `hrounds`, and then, by an argument in the module docstring, the term's result does not depend
+on its counter. -/
 theorem isPPTOn_den_of_costUnder_le
     (enc : ∀ g, B.den g ↪ List Bool) {encCount : ℕ ↪ List Bool}
     (hcount : IsNatRep (C := multiTapePolyTime) encCount)
@@ -249,72 +346,24 @@ theorem isPPTOn_den_of_costUnder_le
         (allowsLeft fun x y => y ∈ (Cslib.ProbComp.eval (H x)).support)
         (t.eval π (counterEnv p.1 p.2)) ≤ (bound p : ℕ∞)) :
     IsPPTOn (encPair encCount (enc gIn)) (enc gOut)
-      fun p => (t.den (counterEnv p.1 p.2)).liftM H := by
-  classical
-  have : Finite t.queries := t.queries_finite.to_subtype
-  -- The operations the term calls are the kinds of request; each is answered as `H` answers it.
-  let procedure (k : t.queries) :
-      Handler Cslib.ProbComp (monomial ((E.dom k.1).den B.den) ((E.cod k.1).den B.den)) :=
-    ⟨fun x => H ⟨k.1, x⟩⟩
-  have access := SigmaAccess.of_isPPTOn (encFinite t.queries)
-    (encPayload := fun k => encData enc (E.dom k.1))
-    (encAnswer := fun k => encData enc (E.cod k.1)) (procedure := procedure) fun k => hH k.1 k.2
-  let pos := encSigma (encFinite t.queries) fun k => encData enc (E.dom k.1)
-  let bd : Boundary multiTapePolyTime (E.restrict t.queries).toPFunctor (ℕ × B.den gIn)
-      (B.den gOut) :=
-    ⟨encPair encCount (enc gIn), enc gOut, pos, encSigmaIdx pos fun k => encData enc (E.cod k.1)⟩
-  have hdata := data_eq_encData enc encCount
-  -- The restricted term costs what the term costs, over the answers `H` can give.
-  have hcost' : ∀ p : ℕ × B.den gIn,
-      FreeM.costUnder (Sum.elim (q ∘ (E.inclLens t.queries).toFunA) id)
-        (allowsLeft fun x d => d ∈ (Cslib.ProbComp.eval (Handler.sigma procedure x)).support)
-        ((t.restrict subset_rfl).eval π (counterEnv p.1 p.2)) ≤ (bound p : ℕ∞) := fun p =>
-    (Tm.costUnder_eval_restrict π t subset_rfl q
-      (fun x y => y ∈ (Cslib.ProbComp.eval (H x)).support)
-      (liftRel_lRel_toEnv _ [.nat, .base gIn] (p.1, p.2, PUnit.unit))).trans_le (hcost p)
-  have hrun := Tm.isPolyRealizableWithSilentOn_den_of_costUnder_le multiTapePolyTime.{0}
-    (E := E.restrict t.queries)
-    ⟨enc, encCount, encUnit⟩ ⟨encSilentPos bd.pos, encSilentIdx bd.idx⟩ hcount
-    (fun _ _ value => ComputableInPolyTime.const value)
-    (fun _ _ => Lens.isAdmissible_id_multiTapePolyTime _
-      (computableInPolyTime_fst_silent access.position))
-    (fun k => by
-      rw [hdata]
-      exact (ComputableInPolyTime.sumInl _ encUnit).comp (access.request k))
-    (fun k => by
-      simp only [hdata]
-      exact access.exists_answer_silent k) π _ _ hrounds
-    (fun e => (hcallOut e.1 e.2).imp fun _ hc x d hd =>
-      (Nat.cast_le.2 (leafMaxData_le_length enc encCount _ d)).trans (hc x d hd))
-    (t.restrict subset_rfl) (ht.restrict subset_rfl)
-    (fun p hp => by
-      rw [hdata, hdata]
-      exact hprim p (Tm.prims_restrict_subset t subset_rfl hp))
-    (fun p hp => (hprimOut p (Tm.prims_restrict_subset t subset_rfl hp)).imp fun _ hc x =>
-      (Nat.cast_le.2 (leafMaxData_le_length enc encCount _ _)).trans (hc x))
-    hpoly.exists_le hcost'
-  -- `H` pulled back along the inclusion is the handler of the kinds.
-  have hcomap : H.comapLens (E.inclLens t.queries) = Handler.sigma procedure := by
-    ext x
-    exact id_map _
-  refine (IsPolyRealizableWithSilentOn.isPPTOn (bd := bd) _ access.isPPTOn hrun).congr
-    fun p => ?_
-  rw [← Tm.den_restrict t subset_rfl (η' := counterEnv p.1 p.2) (ζ := counterEnv p.1 p.2)
-    (liftRel_lRel_toEnv (E.inclLens t.queries) [.nat, .base gIn] (p.1, p.2, PUnit.unit)),
-    Handler.liftM_mapLens, hcomap]
+      fun p => (t.den (counterEnv p.1 p.2)).liftM H :=
+  (isPPTOn_toData_den_of_costUnder_le enc hcount H (a := .base gIn) (b := .base gOut) t ht hH
+    hprim π q hrounds hprimOut hcallOut hpoly hcost).congr fun _ =>
+      congrArg Cslib.ProbComp.eval (congrArg (PFunctor.FreeM.liftM ⇑H) (id_map _))
 
 /-! ## Arrows realized by a term of one input -/
 
 open StepClass in
-/-- A term of the first-order fragment in the context of one ground input, whose cost over the
-answers the handler can give is at most `u` of its input, with `u` polynomial in the length of the
-encoded input, is strict PPT once handled, under the hypotheses of `isPPTOn_den_of_costUnder_le` at
-the primitives it applies and the operations it calls. The proof weakens the term behind a counter
-that it does not read, applies `isPPTOn_den_of_costUnder_le` with unary counters and the bound
-`u` at the input, and runs the result on the pair `(0, x)`. -/
-private theorem isPPTOn_den_inputEnv (enc : ∀ g, B.den g ↪ List Bool)
-    (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} (π : Price B ℕ∞)
-    (q : E.toPFunctor.A → ℕ∞) (t : Tm E [.base gIn] (.base gOut)) (ht : t.FirstOrder)
+/-- A term of the first-order fragment in the context of one input of a first-order arity, whose
+cost over the answers the handler can give is at most `u` of its input, with `u` polynomial in the
+length of the encoded input, is strict PPT once handled and read back as data, under the hypotheses
+of `isPPTOn_toData_den_of_costUnder_le` at the primitives it applies and the operations it calls.
+The proof weakens the term behind a counter that it does not read, applies
+`isPPTOn_toData_den_of_costUnder_le` with unary counters and the bound `u` at the input, and runs
+the result on the pair `(0, x)`. -/
+private theorem isPPTOn_toData_den_inputEnv (enc : ∀ g, B.den g ↪ List Bool)
+    (H : Handler Cslib.ProbComp E.toPFunctor) {a b : FOTy B.G} (π : Price B ℕ∞)
+    (q : E.toPFunctor.A → ℕ∞) (t : Tm E [a.toTy] b.toTy) (ht : t.FirstOrder)
     (hH : ∀ e ∈ t.queries,
       IsPPTOn (encData enc (E.dom e)) (encData enc (E.cod e)) fun x => H ⟨e, x⟩)
     (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b), ⟨a, b, p⟩ ∈ t.prims →
@@ -325,17 +374,17 @@ private theorem isPPTOn_den_inputEnv (enc : ∀ g, B.den g ↪ List Bool)
       ∀ (x : (E.dom e).den B.den) (y : (E.cod e).den B.den),
         y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
           ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c)
-    {u : B.den gIn → ℕ} (hu : PolyBounded (fun x => (enc gIn x).length) u)
-    (hcost : ∀ x : B.den gIn,
+    {u : a.den B.den → ℕ} (hu : PolyBounded (fun x => (encData enc a x).length) u)
+    (hcost : ∀ x : a.den B.den,
       FreeM.costUnder (Sum.elim q id)
         (allowsLeft fun x y => y ∈ (Cslib.ProbComp.eval (H x)).support)
-        (t.eval π (inputEnv (a := .base gIn) x)) ≤ (u x : ℕ∞)) :
-    IsPPTOn (enc gIn) (enc gOut) fun x => (t.den (inputEnv (a := .base gIn) x)).liftM H := by
+        (t.eval π (inputEnv x)) ≤ (u x : ℕ∞)) :
+    IsPPTOn (encData enc a) (encData enc b)
+      fun x => (Val.toData b <$> t.den (inputEnv x)).liftM H := by
   -- The term behind a counter, which it does not read.
-  let t' : Tm E [.nat, .base gIn] (.base gOut) := t.rename fun _ => ScopedVar.succ
-  have henv : ∀ {Q : PFunctor.{0, 0}} (k : ℕ) (x : B.den gIn),
-      Env.rename (fun _ => ScopedVar.succ) (counterEnv (Q := Q) k x) =
-        inputEnv (a := .base gIn) x := by
+  let t' : Tm E [.nat, a.toTy] b.toTy := t.rename fun _ => ScopedVar.succ
+  have henv : ∀ {Q : PFunctor.{0, 0}} (k : ℕ) (x : a.den B.den),
+      Env.rename (fun _ => ScopedVar.succ) (counterDataEnv (Q := Q) k x) = inputEnv x := by
     intro Q k x
     funext c v
     cases v with
@@ -343,7 +392,7 @@ private theorem isPPTOn_den_inputEnv (enc : ∀ g, B.den g ↪ List Bool)
     | succ v => cases v
   have hq : t'.queries = t.queries := by simp only [t', Tm.queries, Term.heads_rename]
   have hp : t'.prims = t.prims := by simp only [t', Tm.prims, Term.heads_rename]
-  have hppt := isPPTOn_den_of_costUnder_le enc isNatRep_encUnary H t' (ht.rename _)
+  have hppt := isPPTOn_toData_den_of_costUnder_le enc isNatRep_encUnary H t' (ht.rename _)
     (hq ▸ hH) (fun p h => hprim p (hp ▸ h)) π q (.inr fun k => (size_encUnary k).ge)
     (fun p h => hprimOut p (hp ▸ h)) (hq ▸ hcallOut) (bound := fun p => u p.2)
     (hu.comp (PolyBounded.self.mono fun p => length_le_encPair_right _ _ p)) fun p => by
@@ -355,18 +404,18 @@ private theorem isPPTOn_den_inputEnv (enc : ∀ g, B.den g ↪ List Bool)
 
 /-! ## Arrows admissible at a constant time -/
 
-/-- **A constant time grade is strict PPT.** An arrow between ground codes realized at a constant
-time `n`, over answers that include those the handler can give, is strict PPT once handled. The
-hypotheses on the primitives, the handler, the prices and the call charges are those of
-`isPPTOn_den_of_costUnder_le`, at the primitives the realizer applies and the operations it calls.
-The proof weakens the realizer's term to the context `[.nat, .base gIn]`, applies
-`isPPTOn_den_of_costUnder_le` with unary counters and the constant bound `n`, and runs the result on
-the pair `(0, x)`. -/
+/-- **A constant time grade is strict PPT.** An arrow between the data of first-order arities
+realized at a constant time `n`, over answers that include those the handler can give, is strict
+PPT once handled, with data encoded by `encData enc`. The hypotheses on the primitives, the handler,
+the prices and the call charges are those of `isPPTOn_den_of_costUnder_le`, at the primitives the
+realizer applies and the operations it calls. The proof weakens the realizer's term to the context
+`[.nat, a.toTy]`, applies `isPPTOn_toData_den_of_costUnder_le` with unary counters and the constant
+bound `n`, and runs the result on the pair `(0, x)`. -/
 theorem TimeRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
-    (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
+    (H : Handler Cslib.ProbComp E.toPFunctor) {a b : FOTy B.G} {π : Price B ℕ∞}
     {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop} {n : ℕ}
-    {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
-    (r : TimeRealizer (a := .base gIn) (b := .base gOut) π q allows n f)
+    {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
+    (r : TimeRealizer π q allows n f)
     (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
     (hH : ∀ e ∈ r.body.queries,
       IsPPTOn (encData enc (E.dom e)) (encData enc (E.cod e)) fun x => H ⟨e, x⟩)
@@ -378,21 +427,20 @@ theorem TimeRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
       ∀ (x : (E.dom e).den B.den) (y : (E.cod e).den B.den),
         y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
           ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c) :
-    IsPPTOn (enc gIn) (enc gOut) fun x => (f x).liftM H :=
-  (isPPTOn_den_inputEnv enc H π q r.body r.firstOrder hH hprim hprimOut hcallOut
+    IsPPTOn (encData enc a) (encData enc b) fun x => (f x).liftM H :=
+  (isPPTOn_toData_den_inputEnv enc H π q r.body r.firstOrder hH hprim hprimOut hcallOut
     (u := fun _ => n) (PolyBounded.const n) fun x =>
       (FreeM.costUnder_mono_allows (by rintro (x | w) y h; exacts [hallows x y h, trivial])
         _).trans (r.cost_le x)).congr
-    fun x => congrArg Cslib.ProbComp.eval (congrArg (PFunctor.FreeM.liftM ⇑H)
-      ((id_map _).symm.trans (r.den_eq x)))
+    fun x => congrArg Cslib.ProbComp.eval (congrArg (PFunctor.FreeM.liftM ⇑H) (r.den_eq x))
 
 /-- **A constant time grade is strict PPT**, at every primitive and every operation: the form of
 `TimeRealizer.isPPTOn` for `TimeAdm`, whose realizer is not named. -/
 theorem TimeAdm.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
-    (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
+    (H : Handler Cslib.ProbComp E.toPFunctor) {a b : FOTy B.G} {π : Price B ℕ∞}
     {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop} {n : ℕ}
-    {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
-    (h : TimeAdm (a := .base gIn) (b := .base gOut) π q allows n f)
+    {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
+    (h : TimeAdm π q allows n f)
     (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
     (hH : ∀ e, IsPPTOn (encData enc (E.dom e)) (encData enc (E.cod e)) fun x => H ⟨e, x⟩)
     (hprim : ∀ {a b : FOTy B.G} (p : B.Prim a b),
@@ -403,7 +451,7 @@ theorem TimeAdm.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
       ∀ (x : (E.dom e).den B.den) (y : (E.cod e).den B.den),
         y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
           ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c) :
-    IsPPTOn (enc gIn) (enc gOut) fun x => (f x).liftM H :=
+    IsPPTOn (encData enc a) (encData enc b) fun x => (f x).liftM H :=
   h.elim fun r => r.isPPTOn enc H hallows (fun e _ => hH e) (fun p _ => hprim p)
     (fun p _ => hprimOut p) fun e _ => hcallOut e
 
@@ -433,19 +481,20 @@ theorem TimeGrade.polynomiallyBounded_mul_size {g₂ g₁ : TimeGrade}
     Cslib.PolynomiallyBounded (g₂ * g₁).size :=
   hs₂.comp hs₁
 
-/-- **A polynomial grade is strict PPT.** An arrow between ground codes realized at a grade whose
-time is polynomially bounded, for the sizing by encoded length `encSize enc` and over answers that
-include those the handler can give, is strict PPT once handled. The hypotheses on the primitives,
-the handler, the prices and the call charges are those of `isPPTOn_den_of_costUnder_le`, at the
-primitives the realizer applies and the operations it calls. The proof applies
-`isPPTOn_den_of_costUnder_le` to the realizer's term behind a counter, with unary counters and the
-bound `g.time` at the length of the encoded input. Only the time of the grade enters; its size is
-what the laws of `GradedRealizer` use to grade a composite. -/
+/-- **A polynomial grade is strict PPT.** An arrow between the data of first-order arities realized
+at a grade whose time is polynomially bounded, for the sizing by encoded length `encSize enc` and
+over answers that include those the handler can give, is strict PPT once handled, with data encoded
+by `encData enc`. The hypotheses on the primitives, the handler, the prices and the call charges are
+those of `isPPTOn_den_of_costUnder_le`, at the primitives the realizer applies and the operations it
+calls. The proof applies `isPPTOn_toData_den_of_costUnder_le` to the realizer's term behind a
+counter, with unary counters and the bound `g.time` at the length of the encoded input. Only the
+time of the grade enters; its size is what the laws of `GradedRealizer` use to grade a
+composite. -/
 theorem GradedRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
-    (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
+    (H : Handler Cslib.ProbComp E.toPFunctor) {a b : FOTy B.G} {π : Price B ℕ∞}
     {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop}
-    {g : TimeGrade} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
-    (r : GradedRealizer (encSize enc) (a := .base gIn) (b := .base gOut) π q allows g f)
+    {g : TimeGrade} {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
+    (r : GradedRealizer (encSize enc) π q allows g f)
     (htime : Cslib.PolynomiallyBounded g.time)
     (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
     (hH : ∀ e ∈ r.body.queries,
@@ -458,21 +507,20 @@ theorem GradedRealizer.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
       ∀ (x : (E.dom e).den B.den) (y : (E.cod e).den B.den),
         y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
           ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c) :
-    IsPPTOn (enc gIn) (enc gOut) fun x => (f x).liftM H :=
-  (isPPTOn_den_inputEnv enc H π q r.body r.firstOrder hH hprim hprimOut hcallOut
-    (u := fun x => g.time (enc gIn x).length) (PolyBounded.of_polynomiallyBounded _ htime)
+    IsPPTOn (encData enc a) (encData enc b) fun x => (f x).liftM H :=
+  (isPPTOn_toData_den_inputEnv enc H π q r.body r.firstOrder hH hprim hprimOut hcallOut
+    (u := fun x => g.time (encData enc a x).length) (PolyBounded.of_polynomiallyBounded _ htime)
     fun x => (FreeM.costUnder_mono_allows (by rintro (x | w) y h; exacts [hallows x y h, trivial])
       _).trans (r.cost_le x)).congr
-    fun x => congrArg Cslib.ProbComp.eval (congrArg (PFunctor.FreeM.liftM ⇑H)
-      ((id_map _).symm.trans (r.den_eq x)))
+    fun x => congrArg Cslib.ProbComp.eval (congrArg (PFunctor.FreeM.liftM ⇑H) (r.den_eq x))
 
 /-- **A polynomial grade is strict PPT**, at every primitive and every operation: the form of
 `GradedRealizer.isPPTOn` for `GradedTimeAdm`, whose realizer is not named. -/
 theorem GradedTimeAdm.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
-    (H : Handler Cslib.ProbComp E.toPFunctor) {gIn gOut : B.G} {π : Price B ℕ∞}
+    (H : Handler Cslib.ProbComp E.toPFunctor) {a b : FOTy B.G} {π : Price B ℕ∞}
     {q : E.toPFunctor.A → ℕ∞} {allows : (x : E.toPFunctor.A) → E.toPFunctor.B x → Prop}
-    {g : TimeGrade} {f : B.den gIn → PFunctor.FreeM E.toPFunctor (B.den gOut)}
-    (h : GradedTimeAdm (encSize enc) (a := .base gIn) (b := .base gOut) π q allows g f)
+    {g : TimeGrade} {f : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
+    (h : GradedTimeAdm (encSize enc) π q allows g f)
     (htime : Cslib.PolynomiallyBounded g.time)
     (hallows : ∀ x y, y ∈ (Cslib.ProbComp.eval (H x)).support → allows x y)
     (hH : ∀ e, IsPPTOn (encData enc (E.dom e)) (encData enc (E.cod e)) fun x => H ⟨e, x⟩)
@@ -484,7 +532,7 @@ theorem GradedTimeAdm.isPPTOn (enc : ∀ g, B.den g ↪ List Bool)
       ∀ (x : (E.dom e).den B.den) (y : (E.cod e).den B.den),
         y ∈ (Cslib.ProbComp.eval (H ⟨e, x⟩)).support →
           ((encData enc (E.cod e) y).length : ℕ∞) ≤ q ⟨e, x⟩ + c) :
-    IsPPTOn (enc gIn) (enc gOut) fun x => (f x).liftM H :=
+    IsPPTOn (encData enc a) (encData enc b) fun x => (f x).liftM H :=
   h.elim fun r => r.isPPTOn enc H htime hallows (fun e _ => hH e) (fun p _ => hprim p)
     (fun p _ => hprimOut p) fun e _ => hcallOut e
 

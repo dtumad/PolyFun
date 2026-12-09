@@ -50,7 +50,8 @@ data of an arity is `LeafRepr.leafMaxData`, the largest leaf of the value of tha
 * `IPFunctor.CostD.FOVal`, `IPFunctor.CostD.FOEnv`: first-order values and environments.
 * `IPFunctor.CostD.toVal`, `IPFunctor.CostD.toFO`, `IPFunctor.CostD.toEnv`,
   `IPFunctor.CostD.FOEnv.get`: the conversions and the lookup.
-* `IPFunctor.CostD.counterEnv`: the environment of a counter and one ground input.
+* `IPFunctor.CostD.counterEnv`, `IPFunctor.CostD.counterDataEnv`: the environment of a counter and
+  one ground input, and of a counter and one input of a first-order arity.
 * `IPFunctor.CostD.FOVal.ofData`, `IPFunctor.CostD.FOVal.toData`: the data of a first-order arity
   as a first-order value, and back.
 * `IPFunctor.CostD.LeafRepr`, `IPFunctor.CostD.LeafRepr.val`, `IPFunctor.CostD.LeafRepr.env`:
@@ -71,7 +72,10 @@ data of an arity is `LeafRepr.leafMaxData`, the largest leaf of the value of tha
   `IPFunctor.CostD.cons_toEnv`: the conversions are inverse, the embedded environment looks a
   variable up in the tuple, and extending it by a value extends the tuple.
 * `IPFunctor.CostD.toFO_ofData`, `IPFunctor.CostD.FOVal.toData_toFO`,
-  `IPFunctor.CostD.Val.toData_toVal`: the conversions of data agree with those of values.
+  `IPFunctor.CostD.Val.toData_toVal`, `IPFunctor.CostD.toVal_ofData`: the conversions of data agree
+  with those of values.
+* `IPFunctor.CostD.toEnv_counterDataEnv`: the environment of a counter and data is embedded from a
+  first-order environment.
 * `IPFunctor.CostD.LeafRepr.get_mem`: looking up a variable is admissible.
 * `IPFunctor.CostD.LeafRepr.toData_mem`, `IPFunctor.CostD.LeafRepr.ofData_mem`: converting between
   the representation of data and that of first-order values is admissible.
@@ -343,6 +347,39 @@ theorem cons_toEnv {Γ : List (Ty B.G)} {a : Ty B.G} (ha : a.FirstOrder) (v : Va
 /-- The environment of a term with a counter and one ground input. -/
 @[expose] def counterEnv {g : B.G} (n : ℕ) (x : B.den g) : Env (Val B Q) [.nat, .base g] :=
   Env.cons (show Val B Q .nat from ⟨n⟩) (Env.cons (show Val B Q (.base g) from x) Env.empty)
+
+/-- The environment of a term with a counter and one input of a first-order arity: the counter and
+the value of the data. At a ground code it is `counterEnv` (`counterDataEnv_base`). -/
+@[expose] def counterDataEnv {a : FOTy B.G} (n : ℕ) (x : a.den B.den) :
+    Env (Val B Q) [.nat, a.toTy] :=
+  Env.cons (show Val B Q .nat from ⟨n⟩) (Env.cons (Val.ofData a x) Env.empty)
+
+theorem counterDataEnv_base {g : B.G} (n : ℕ) (x : B.den g) :
+    counterDataEnv (Q := Q) (a := .base g) n x = counterEnv n x :=
+  rfl
+
+/-- The embedded first-order value of data is the value of that data. -/
+@[simp] theorem toVal_ofData : (a : FOTy B.G) → (d : a.den B.den) →
+    toVal (Q := Q) a.toTy (FOVal.ofData a d) = Val.ofData a d
+  | .base _, _ | .unit, _ => rfl
+  | .prod a b, d => Prod.ext (toVal_ofData a d.1) (toVal_ofData b d.2)
+  | .sum a _, .inl d => congrArg Sum.inl (toVal_ofData a d)
+  | .sum _ b, .inr d => congrArg Sum.inr (toVal_ofData b d)
+
+/-- The data of the first-order value of data is that data. -/
+@[simp] theorem FOVal.toData_ofData : (a : FOTy B.G) → (d : a.den B.den) →
+    FOVal.toData a (FOVal.ofData a d) = d
+  | .base _, _ | .unit, _ => rfl
+  | .prod a b, d => Prod.ext (toData_ofData a d.1) (toData_ofData b d.2)
+  | .sum a _, .inl d => congrArg Sum.inl (toData_ofData a d)
+  | .sum _ b, .inr d => congrArg Sum.inr (toData_ofData b d)
+
+/-- The embedded environment of a counter and the first-order value of data is `counterDataEnv`. -/
+theorem toEnv_counterDataEnv {a : FOTy B.G} (n : ℕ) (x : a.den B.den) :
+    toEnv (Q := Q) [.nat, a.toTy] (n, FOVal.ofData a x, PUnit.unit) = counterDataEnv n x := by
+  change Env.cons _ (Env.cons (toVal a.toTy (FOVal.ofData a x)) Env.empty) = _
+  rw [toVal_ofData]
+  rfl
 
 /-! ## Representations -/
 

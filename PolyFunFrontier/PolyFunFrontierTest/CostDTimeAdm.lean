@@ -84,18 +84,18 @@ theorem length_firstBit_le (x : List Bool) :
 theorem firstBit_isPPTOn :
     IsPPTOn encBits encBits fun x =>
       (pure (firstBit x) : PFunctor.FreeM (noCalls words).toPFunctor _).liftM (noHandler words) :=
-  firstBitRealizer.isPPTOn (fun _ => encBits) (noHandler words) (fun _ _ _ => trivial)
+  (firstBitRealizer.isPPTOn (fun _ => encBits) (noHandler words) (fun _ _ _ => trivial)
     (fun e => e.elim) (fun p _ => Ground.BasePrim.elim (fun _ _ _ => firstBit_polyTime) p)
-    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_firstBit_le⟩) p) fun e => e.elim
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_firstBit_le⟩) p) fun e => e.elim :)
 
 theorem pure_bind_firstBit_isPPTOn :
     IsPPTOn encBits encBits fun x =>
       (pure x >>= fun y => pure (firstBit y) :
         PFunctor.FreeM (noCalls words).toPFunctor _).liftM (noHandler words) :=
-  ((TimeRealizer.pure price (fun _ => 0) (fun _ _ => True) (.base ())).bind firstBitRealizer
+  (((TimeRealizer.pure price (fun _ => 0) (fun _ _ => True) (.base ())).bind firstBitRealizer
     (k := 0) le_rfl).isPPTOn (fun _ => encBits) (noHandler words) (fun _ _ _ => trivial)
     (fun e => e.elim) (fun p _ => Ground.BasePrim.elim (fun _ _ _ => firstBit_polyTime) p)
-    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_firstBit_le⟩) p) fun e => e.elim
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_firstBit_le⟩) p) fun e => e.elim :)
 
 /-! ## One loop over its counter -/
 

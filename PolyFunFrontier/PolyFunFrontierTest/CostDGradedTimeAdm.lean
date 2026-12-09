@@ -105,10 +105,10 @@ theorem polynomiallyBounded_dupGrade_size : Cslib.PolynomiallyBounded dupGrade.s
 theorem dup_isPPTOn :
     IsPPTOn encBits encBits fun x =>
       (pure (dup x) : PFunctor.FreeM (noCalls words).toPFunctor _).liftM (noHandler words) :=
-  dupRealizer.isPPTOn (fun _ => encBits) (noHandler words) polynomiallyBounded_dupGrade_time
+  (dupRealizer.isPPTOn (fun _ => encBits) (noHandler words) polynomiallyBounded_dupGrade_time
     (fun _ _ _ => trivial) (fun e => e.elim)
     (fun p _ => Ground.BasePrim.elim (fun _ _ _ => dup_polyTime) p)
-    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_dup_le⟩) p) fun e => e.elim
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_dup_le⟩) p) fun e => e.elim :)
 
 /-- No constant bounds the length of a doubled word. -/
 theorem not_exists_length_dup_le : ¬ ∃ c : ℕ, ∀ x, (dup x).length ≤ c := by
@@ -123,7 +123,7 @@ theorem dupTwice_isPPTOn :
     IsPPTOn encBits encBits fun x =>
       (pure (dup x) >>= fun y => pure (dup y) :
         PFunctor.FreeM (noCalls words).toPFunctor _).liftM (noHandler words) :=
-  (dupRealizer.bind dupRealizer (k := 1) le_rfl).isPPTOn (fun _ => encBits) (noHandler words)
+  ((dupRealizer.bind dupRealizer (k := 1) le_rfl).isPPTOn (fun _ => encBits) (noHandler words)
     (TimeGrade.polynomiallyBounded_mul_time polynomiallyBounded_dupGrade_time
       polynomiallyBounded_dupGrade_size
       (TimeGrade.polynomiallyBounded_mul_time (Cslib.polynomiallyBounded_iff_le.2
@@ -132,6 +132,6 @@ theorem dupTwice_isPPTOn :
         polynomiallyBounded_dupGrade_time))
     (fun _ _ _ => trivial) (fun e => e.elim)
     (fun p _ => Ground.BasePrim.elim (fun _ _ _ => dup_polyTime) p)
-    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_dup_le⟩) p) fun e => e.elim
+    (fun p _ => Ground.BasePrim.elim (fun _ _ _ => ⟨0, length_dup_le⟩) p) fun e => e.elim :)
 
 end PolyFunFrontierTest.CostDGradedTimeAdm
