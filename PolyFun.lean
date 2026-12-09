@@ -577,5 +577,6 @@ public import PolyFun.Realizability.Quantitative.WordClass
 public import PolyFun.Realizability.Representation
 public import PolyFun.Realizability.Scoped
 public import PolyFun.Realizability.Silent
+public import PolyFun.Realizability.Sized
 public import PolyFun.Realizability.StepClass
 public import PolyFun.Realizability.Substitute
