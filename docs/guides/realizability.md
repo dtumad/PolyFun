@@ -665,6 +665,24 @@ polynomial run after erasing silent calls to another such program. The contract 
 `IsPolyRealizableWithSilentOn.mono_allows` shrinks the contract of a conclusion to the answers of
 the next handler before the next substitution.
 
+[`Realizability/Category`](../../PolyFun/Realizability/Category.lean) states these predicates as
+classes of arrows. `StepClass.KleisliRep C p` is the Kleisli category of `FreeM p` on the types with
+a representation in `C` (`StepClass.Represented`): an arrow from `X` to `Y` is a program family
+`X.carrier → FreeM p Y.carrier`, and `inducedFunctor` forgets the representations. With the
+interface representations and the contract fixed, `KleisliRep.polyRun` holds the programs with a
+polynomial run on every input, and `KleisliRep.polyRunSilent` those with a polynomial run with
+silent calls. Both are multiplicative morphism properties: an admissible identity map has a run
+with no rounds, and `PolyRun.seqComp` composes runs. A bridge between the predicates is then an
+inclusion of classes, proved by one application of its rule. `KleisliRep.polyRun_le_polyRunSilent`
+applies `of_isPolyRealizableOn`, and `KleisliRep.antitone_polyRun` and
+`KleisliRep.antitone_polyRunSilent` apply `mono_allows`. `KleisliRep.polyRunSilent_le_inverseImage`
+applies `substFunctor_map`: the class under the answers of `impl` lies in the inverse image of the
+class under `allows` along `KleisliRep.substitute impl`, which is `Handler.substFunctor impl` on
+represented types. The classes ask for the bounds at every input, so the rules with a domain, the
+strong bind and the changes of interface remain the general form. A hypothesis of a bridge that
+reads the result representation, such as the admissibility of `Lens.inl` or of the tag test, is
+asked for at every pair of objects.
+
 [`Realizability/Substitute/Counted`](../../PolyFun/Realizability/Substitute/Counted.lean) reads the
 rounds of the substituted run off two cost bounds instead of `PolyRun.loop`.
 `PolyRun.substituteDemand` takes the hypotheses of `PolyRun.substitute`, a vector budget `u input`
