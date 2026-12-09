@@ -73,8 +73,9 @@ argument about the statement, not a theorem of this file.
 * `IPFunctor.CostD.GradedRealizer.isPPTOn`, `IPFunctor.CostD.GradedTimeAdm.isPPTOn`: an arrow
   admissible at a grade whose time is polynomial in the length of the encoded input is strict PPT
   after handling, under the same hypotheses.
-* `IPFunctor.CostD.isSumSize_encSize`: encoded lengths are a sizing for the coproduct law of
-  graded realizers.
+* `IPFunctor.CostD.isSumSize_encSize`, `IPFunctor.CostD.isProdSize_encSize`: encoded lengths are a
+  sizing for the coproduct and product laws of graded realizers, with equality in the product law
+  (`IPFunctor.CostD.encSize_prod`).
 * `IPFunctor.CostD.TimeGrade.polynomiallyBounded_mul_time`,
   `IPFunctor.CostD.TimeGrade.polynomiallyBounded_mul_size`: composites of polynomial grades are
   polynomial.
@@ -143,7 +144,10 @@ The size of the grade does not enter: it is what the law of sequencing reads to 
 The time `g₁.time n + (k + g₂.time (g₁.size n))` of the composite `g₂ * step k * g₁` is
 polynomially bounded when `g₁.time`, `g₁.size` and `g₂.time` are
 (`TimeGrade.polynomiallyBounded_mul_time`, applied to `g₂ * step k` and `g₁`). `encSize enc` is a
-sizing for the coproduct law (`isSumSize_encSize`), since `encSum` adds one tag bit.
+sizing for the coproduct law (`isSumSize_encSize`), since `encSum` adds one tag bit, and for the
+product law (`isProdSize_encSize`), since `encPair` doubles the first component and adds a
+separator. The product law holds with equality (`encSize_prod`), so its factor `2` cannot be
+dropped.
 
 A grade in the size of the input removes the constant bound on results. Under `hprimOut` and
 `hcallOut`, the time of the grade still bounds the length of what each primitive and call returns,
@@ -467,6 +471,22 @@ theorem isSumSize_encSize (enc : ∀ g, B.den g ↪ List Bool) : IsSumSize (encS
   inl_le a b x := by simp [encSize, encData]
   le_inr a b y := by simp [encSize, encData]
   inr_le a b y := by simp [encSize, encData]
+
+/-- Encoded lengths are a sizing for products: `encPair` frames its first component, doubling each
+bit and adding a separator, and appends the second, so a pair is exactly twice its first component
+plus one plus its second. -/
+theorem isProdSize_encSize (enc : ∀ g, B.den g ↪ List Bool) : IsProdSize (encSize enc) where
+  le_fst a b x y := length_le_encPair_left (encData enc a) (encData enc b) (x, y)
+  le_snd a b x y := length_le_encPair_right (encData enc a) (encData enc b) (x, y)
+  prod_le a b x y := (length_encPair (enc₁ := encData enc a) (enc₂ := encData enc b) (x, y)).le
+
+/-- The law of `IsProdSize` is tight for encoded lengths: a pair is exactly twice its first
+component plus one plus its second. So no sizing law with a smaller factor on the first component
+holds for them. -/
+theorem encSize_prod (enc : ∀ g, B.den g ↪ List Bool) (a b : FOTy B.G) (x : a.den B.den)
+    (y : b.den B.den) :
+    encSize enc (.prod a b) (x, y) = 2 * encSize enc a x + 1 + encSize enc b y :=
+  length_encPair (enc₁ := encData enc a) (enc₂ := encData enc b) (x, y)
 
 /-- The time of a composite grade is polynomially bounded when the times of both grades and the
 size of the first are: it is the first time plus the second time at the first size. -/

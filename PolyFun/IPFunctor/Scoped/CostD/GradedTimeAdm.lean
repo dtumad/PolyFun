@@ -26,7 +26,12 @@ has no length until an encoding is chosen. The laws of `pure` and of sequencing 
 sizing. The law of the coproduct needs a sizing in which injecting a value into a sum keeps its
 size or adds one, the size of a tag (`IsSumSize`). The largest leaf of data is such a sizing
 (`LeafRepr.isSumSize_leafMaxData`), and so is the length of an encoding that adds a tag bit to each
-value of a sum.
+value of a sum. The laws of pairs and projections need a sizing in which each component is no
+larger than its pair, and a pair is at most twice its first component plus one plus its second
+(`IsProdSize`). The factor `2` is the cost of a framed encoding, which doubles each bit of the first
+component and adds a separator; the length of such an encoding meets the bound with equality, so a
+law without the factor fails for it. The largest leaf of data meets the bound
+(`LeafRepr.isProdSize_leafMaxData`).
 
 ## The grades form a monoid
 
@@ -55,6 +60,21 @@ With a bound `π.step ≤ k` on the step price:
   its payload, so the proof uses that all four functions are monotone.
 * `GradedRealizer.relax`: a realizer at a grade is one at every larger grade.
 
+The structural arrows of products, sums and the unit are realized by the terms that name them:
+
+* `GradedRealizer.fst`, `GradedRealizer.snd`: the projections at the grade `1`, for a sizing with
+  `IsProdSize`.
+* `GradedRealizer.pair`: the pair of two arrows from one input at `TimeGrade.pair g₁ g₂`, with time
+  `g₁.time n + g₂.time n` and size `2 * g₁.size n + 1 + g₂.size n`, for a sizing with
+  `IsProdSize`. Pairing is free in D, so the time is the sum of the two.
+* `GradedRealizer.inl`, `GradedRealizer.inr`: the injections at `TimeGrade.tag`, with time `0` and
+  size `n + 1`, for a sizing with `IsSumSize`.
+* `GradedRealizer.elim`: case analysis at `TimeGrade.case k g₁ g₂`, for a sizing with `IsSumSize`.
+* `GradedRealizer.unit`: the constant unit, at time `0` and the size of the unit.
+* `GradedRealizer.distrib`: distributing a pair over the sum in its first component, at
+  `TimeGrade.distrib k`, with time `k` and size `3 * n + 2`, for a sizing with `IsSumSize` and
+  `IsProdSize`.
+
 With free steps, `k = 0` and `step 0 = 1`, so the composite is at `g₂ * g₁`. The arrows admissible
 at each grade then contain the identities at the grade `1`, and Kleisli composition multiplies their
 grades. So they form a category graded by the monoid of grades.
@@ -80,7 +100,12 @@ A realizer at a grade whose time is bounded by `n` is one at time `n`
   with the monoid of grades and its pointwise order.
 * `IPFunctor.CostD.TimeGrade.step`, `IPFunctor.CostD.TimeGrade.case`: the grades of a step and of
   a `case`.
+* `IPFunctor.CostD.TimeGrade.pair`, `IPFunctor.CostD.TimeGrade.tag`,
+  `IPFunctor.CostD.TimeGrade.const`, `IPFunctor.CostD.TimeGrade.distrib`: the grades of a pair, an
+  injection, a constant and the distributive law.
 * `IPFunctor.CostD.IsSumSize`: sizings in which an injection into a sum adds at most one.
+* `IPFunctor.CostD.IsProdSize`: sizings in which a pair is at most twice its first component plus
+  one plus its second, and no smaller than either.
 * `IPFunctor.CostD.GradedRealizer`, `IPFunctor.CostD.GradedTimeAdm`: realizers and admissibility
   at a grade.
 
@@ -91,8 +116,14 @@ A realizer at a grade whose time is bounded by `n` is one at time `n`
   `IPFunctor.CostD.gradedTimeAdm_bind`, `IPFunctor.CostD.gradedTimeAdm_mapSum`: the graded laws.
 * `IPFunctor.CostD.TimeGrade.step_mul_ne_one`: a step of positive price leaves the composite of
   grades without a unit.
-* `IPFunctor.CostD.LeafRepr.isSumSize_leafMaxData`: the largest leaf of data is a sizing for the
-  coproduct.
+* `IPFunctor.CostD.GradedRealizer.fst`, `IPFunctor.CostD.GradedRealizer.snd`,
+  `IPFunctor.CostD.GradedRealizer.pair`, `IPFunctor.CostD.GradedRealizer.inl`,
+  `IPFunctor.CostD.GradedRealizer.inr`, `IPFunctor.CostD.GradedRealizer.elim`,
+  `IPFunctor.CostD.GradedRealizer.unit`, `IPFunctor.CostD.GradedRealizer.distrib`: realizers of the
+  structural arrows.
+* `IPFunctor.CostD.LeafRepr.isSumSize_leafMaxData`,
+  `IPFunctor.CostD.LeafRepr.isProdSize_leafMaxData`: the largest leaf of data is a sizing for the
+  coproduct and for products.
 
 ## Provenance
 
@@ -210,6 +241,57 @@ theorem step_mul_ne_one {k : ℕ} (hk : k ≠ 0) (e : TimeGrade) : step k * e �
     (case k g₁ g₂).size n = max (g₁.size n) (g₂.size n) + 1 :=
   rfl
 
+/-- The grade of a pair of two arrows from one input at `g₁` and `g₂`: the two times, and twice the
+first size plus one plus the second, the size of a framed first component followed by the second. -/
+@[expose] def pair (g₁ g₂ : TimeGrade) : TimeGrade :=
+  ⟨⟨fun n => g₁.time n + g₂.time n, fun _ _ h => add_le_add (g₁.time.mono h) (g₂.time.mono h)⟩,
+    ⟨fun n => 2 * g₁.size n + 1 + g₂.size n, fun _ _ h => by
+      have := g₁.size.mono h
+      have := g₂.size.mono h
+      dsimp only
+      omega⟩⟩
+
+@[simp] theorem pair_time (g₁ g₂ : TimeGrade) (n : ℕ) :
+    (pair g₁ g₂).time n = g₁.time n + g₂.time n :=
+  rfl
+
+@[simp] theorem pair_size (g₁ g₂ : TimeGrade) (n : ℕ) :
+    (pair g₁ g₂).size n = 2 * g₁.size n + 1 + g₂.size n :=
+  rfl
+
+/-- The grade of an injection into a sum: no time, and a result one larger than the input, the size
+of a tag. -/
+@[expose] def tag : TimeGrade :=
+  ⟨OrderHom.const ℕ 0, ⟨fun n => n + 1, fun _ _ h => Nat.succ_le_succ h⟩⟩
+
+@[simp] theorem tag_time (n : ℕ) : tag.time n = 0 :=
+  rfl
+
+@[simp] theorem tag_size (n : ℕ) : tag.size n = n + 1 :=
+  rfl
+
+/-- The grade of an arrow whose time is at most `t` and whose results have size at most `s` at
+every input. -/
+@[expose] def const (t s : ℕ) : TimeGrade :=
+  ⟨OrderHom.const ℕ t, OrderHom.const ℕ s⟩
+
+@[simp] theorem const_time (t s n : ℕ) : (const t s).time n = t :=
+  rfl
+
+@[simp] theorem const_size (t s n : ℕ) : (const t s).size n = s :=
+  rfl
+
+/-- The grade of distributing a pair over the sum in its first component, with a step of price at
+most `k`: time `k`, and a result at most three times the input plus two. -/
+@[expose] def distrib (k : ℕ) : TimeGrade :=
+  ⟨OrderHom.const ℕ k, ⟨fun n => 3 * n + 2, fun _ _ h => by dsimp only; omega⟩⟩
+
+@[simp] theorem distrib_time (k n : ℕ) : (distrib k).time n = k :=
+  rfl
+
+@[simp] theorem distrib_size (k n : ℕ) : (distrib k).size n = 3 * n + 2 :=
+  rfl
+
 end TimeGrade
 
 /-! ## Sizes of data -/
@@ -236,6 +318,29 @@ theorem LeafRepr.isSumSize_leafMaxData {C : StepClass.{0, v}} [C.HasSize] (ρ : 
   inl_le _ _ _ := Nat.le_succ _
   le_inr _ _ _ := le_rfl
   inr_le _ _ _ := Nat.le_succ _
+
+/-- A sizing of the data of first-order arities in which each component of a pair is no larger than
+the pair, and a pair is at most twice its first component plus one plus its second. A framed
+encoding of the first component followed by the second meets the last law with equality; a law
+without the factor `2` fails for it. -/
+structure IsProdSize (sz : (a : FOTy B.G) → a.den B.den → ℕ) : Prop where
+  /-- A first component is no larger than its pair. -/
+  le_fst : ∀ (a b : FOTy B.G) (x : a.den B.den) (y : b.den B.den), sz a x ≤ sz (.prod a b) (x, y)
+  /-- A second component is no larger than its pair. -/
+  le_snd : ∀ (a b : FOTy B.G) (x : a.den B.den) (y : b.den B.den), sz b y ≤ sz (.prod a b) (x, y)
+  /-- A pair is at most twice its first component plus one plus its second. -/
+  prod_le : ∀ (a b : FOTy B.G) (x : a.den B.den) (y : b.den B.den),
+    sz (.prod a b) (x, y) ≤ 2 * sz a x + 1 + sz b y
+
+/-- The largest leaf of data is a sizing for products: the largest leaf of a pair is the larger of
+those of its components. -/
+theorem LeafRepr.isProdSize_leafMaxData {C : StepClass.{0, v}} [C.HasSize] (ρ : LeafRepr C B) :
+    IsProdSize ρ.leafMaxData where
+  le_fst _ _ _ _ := le_max_left _ _
+  le_snd _ _ _ _ := le_max_right _ _
+  prod_le _ _ _ _ := by
+    simp only [LeafRepr.leafMaxData]
+    omega
 
 /-! ## The evaluator and the denotation on data -/
 
@@ -439,6 +544,203 @@ into a sum adds at most one. -/
       obtain ⟨w, hw, rfl⟩ := hz
       exact (hsz.inr_le b d w).trans (Nat.add_le_add_right ((r₂.size_le y w hw).trans
         ((g₂.size.mono (hsz.le_inr a c y)).trans (le_max_right _ _))) 1)
+
+/-! ### Products, sums and the unit -/
+
+variable (sz π q allows) in
+/-- The realizer `fst x` of the first projection, at the grade `1`, for a sizing in which a first
+component is no larger than its pair. -/
+@[expose] def fst (hsz : IsProdSize sz) (a b : FOTy B.G) :
+    GradedRealizer sz π q allows (a := .prod a b) (b := a) 1
+      fun x => (Pure.pure x.1 : PFunctor.FreeM _ _) where
+  body := Tm.fst (Tm.var .zero)
+  firstOrder := .fst (.var _)
+  cost_le _ := by simp [Tm.eval_fst]
+  den_eq x := by simp [Tm.den_fst, Tm.den_var, inputEnv, Val.ofData]
+  size_le x y hy := by
+    rw [FreeM.reachableUnder_pure, Set.mem_singleton_iff] at hy
+    rw [hy, TimeGrade.one_size]
+    exact hsz.le_fst a b x.1 x.2
+
+variable (sz π q allows) in
+/-- The realizer `snd x` of the second projection, at the grade `1`, for a sizing in which a second
+component is no larger than its pair. -/
+@[expose] def snd (hsz : IsProdSize sz) (a b : FOTy B.G) :
+    GradedRealizer sz π q allows (a := .prod a b) (b := b) 1
+      fun x => (Pure.pure x.2 : PFunctor.FreeM _ _) where
+  body := Tm.snd (Tm.var .zero)
+  firstOrder := .snd (.var _)
+  cost_le _ := by simp [Tm.eval_snd]
+  den_eq x := by simp [Tm.den_snd, Tm.den_var, inputEnv, Val.ofData]
+  size_le x y hy := by
+    rw [FreeM.reachableUnder_pure, Set.mem_singleton_iff] at hy
+    rw [hy, TimeGrade.one_size]
+    exact hsz.le_snd a b x.1 x.2
+
+/-- The realizer `(t₁, t₂)` of the pair of two arrows from one input, at the grade
+`TimeGrade.pair g₁ g₂`, for a sizing with `IsProdSize`: the two times, and twice the first size plus
+one plus the second. -/
+@[expose] def pair (hsz : IsProdSize sz)
+    {f₁ : a.den B.den → PFunctor.FreeM E.toPFunctor (b.den B.den)}
+    {f₂ : a.den B.den → PFunctor.FreeM E.toPFunctor (c.den B.den)}
+    (r₁ : GradedRealizer sz π q allows g₁ f₁) (r₂ : GradedRealizer sz π q allows g₂ f₂) :
+    GradedRealizer sz π q allows (b := .prod b c) (TimeGrade.pair g₁ g₂)
+      fun x => f₁ x >>= fun y => f₂ x >>= fun z => Pure.pure (y, z) where
+  body := Tm.pair r₁.body r₂.body
+  firstOrder := .pair r₁.firstOrder r₂.firstOrder
+  cost_le x := by
+    rw [Tm.eval_pair, TimeGrade.pair_time, Nat.cast_add]
+    refine (FreeM.costUnder_bind_le_of_wpFold
+      (FreeM.wpFold_demonicUnder_of_forall _ (post := fun _ => True) (fun _ => trivial) _)).trans
+      (add_le_add (r₁.cost_le x) (iSup₂_le fun _ _ => ?_))
+    refine (FreeM.costUnder_bind_le_of_wpFold
+      (FreeM.wpFold_demonicUnder_of_forall _ (post := fun _ => True) (fun _ => trivial) _)).trans ?_
+    simpa using r₂.cost_le x
+  den_eq x := by
+    rw [Tm.den_pair, ← r₁.den_eq x, ← r₂.den_eq x]
+    simp [map_bind, bind_map_left, Val.toData]
+  size_le x z hz := by
+    simp only [FreeM.reachableUnder_bind, FreeM.reachableUnder_pure, Set.mem_iUnion,
+      Set.mem_singleton_iff, exists_prop] at hz
+    obtain ⟨y, hy, w, hw, rfl⟩ := hz
+    have h₁ := r₁.size_le x y hy
+    have h₂ := r₂.size_le x w hw
+    refine (hsz.prod_le b c y w).trans ?_
+    rw [TimeGrade.pair_size]
+    omega
+
+variable (sz π q allows) in
+/-- The realizer `inl x` of the left injection, at the grade `TimeGrade.tag`, for a sizing in which
+an injection into a sum adds at most one. -/
+@[expose] def inl (hsz : IsSumSize sz) (a b : FOTy B.G) :
+    GradedRealizer sz π q allows (a := a) (b := .sum a b) TimeGrade.tag
+      fun x => (Pure.pure (Sum.inl x) : PFunctor.FreeM _ _) where
+  body := Tm.inl (Tm.var .zero)
+  firstOrder := .inl (FOTy.firstOrder_toTy b) (.var _)
+  cost_le _ := by simp [Tm.eval_inl]
+  den_eq x := by simp [Tm.den_inl, Tm.den_var, inputEnv, Val.toData]
+  size_le x y hy := by
+    rw [FreeM.reachableUnder_pure, Set.mem_singleton_iff] at hy
+    rw [hy, TimeGrade.tag_size]
+    exact hsz.inl_le a b x
+
+variable (sz π q allows) in
+/-- The realizer `inr x` of the right injection, at the grade `TimeGrade.tag`, for a sizing in which
+an injection into a sum adds at most one. -/
+@[expose] def inr (hsz : IsSumSize sz) (a b : FOTy B.G) :
+    GradedRealizer sz π q allows (a := b) (b := .sum a b) TimeGrade.tag
+      fun x => (Pure.pure (Sum.inr x) : PFunctor.FreeM _ _) where
+  body := Tm.inr (Tm.var .zero)
+  firstOrder := .inr (FOTy.firstOrder_toTy a) (.var _)
+  cost_le _ := by simp [Tm.eval_inr]
+  den_eq x := by simp [Tm.den_inr, Tm.den_var, inputEnv, Val.toData]
+  size_le x y hy := by
+    rw [FreeM.reachableUnder_pure, Set.mem_singleton_iff] at hy
+    rw [hy, TimeGrade.tag_size]
+    exact hsz.inr_le a b x
+
+/-- The realizer `case x t₁ t₂` of case analysis on a sum, at the grade `TimeGrade.case k g₁ g₂`,
+for a bound `k` on the step price and a sizing in which a payload is no larger than its injection.
+The grade's size adds one that the result does not need, so that one grade serves `case` with and
+without injections. -/
+@[expose] def elim (hsz : IsSumSize sz)
+    {f₁ : a.den B.den → PFunctor.FreeM E.toPFunctor (c.den B.den)}
+    {f₂ : b.den B.den → PFunctor.FreeM E.toPFunctor (c.den B.den)}
+    (r₁ : GradedRealizer sz π q allows g₁ f₁) (r₂ : GradedRealizer sz π q allows g₂ f₂) {k : ℕ}
+    (hk : π.step ≤ k) :
+    GradedRealizer sz π q allows (a := .sum a b) (b := c) (TimeGrade.case k g₁ g₂)
+      (Sum.elim f₁ f₂) where
+  body := Tm.case (Tm.var .zero) (r₁.body.rename fun _ x => x.appendLeft _)
+    (r₂.body.rename fun _ x => x.appendLeft _)
+  firstOrder := .case (FOTy.firstOrder_toTy a) (FOTy.firstOrder_toTy b) (.var _)
+    (r₁.firstOrder.rename _) (r₂.firstOrder.rename _)
+  cost_le x := by
+    rw [Tm.eval_case, Tm.eval_var, pure_bind, costUnder_tick_bind, TimeGrade.case_time,
+      Nat.cast_add, add_comm _ (k : ℕ∞)]
+    refine add_le_add (by exact_mod_cast hk) ?_
+    rcases x with y | y
+    · change FreeM.costUnder _ _ (Tm.eval π (r₁.body.rename _) (Env.cons (Val.ofData a y) _)) ≤ _
+      rw [Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
+      exact (r₁.cost_le y).trans
+        (Nat.cast_le.2 ((g₁.time.mono (hsz.le_inl a b y)).trans (le_max_left _ _)))
+    · change FreeM.costUnder _ _ (Tm.eval π (r₂.body.rename _) (Env.cons (Val.ofData b y) _)) ≤ _
+      rw [Tm.eval_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData]
+      exact (r₂.cost_le y).trans
+        (Nat.cast_le.2 ((g₂.time.mono (hsz.le_inr a b y)).trans (le_max_right _ _)))
+  den_eq x := by
+    rw [Tm.den_case, Tm.den_var, pure_bind]
+    rcases x with y | y
+    · change Val.toData c <$> Tm.den (r₁.body.rename _) (Env.cons (Val.ofData a y) _) = f₁ y
+      rw [Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData, r₁.den_eq]
+    · change Val.toData c <$> Tm.den (r₂.body.rename _) (Env.cons (Val.ofData b y) _) = f₂ y
+      rw [Tm.den_rename, rename_appendLeft_cons_eq_inputEnv, Val.toData_ofData, r₂.den_eq]
+  size_le x z hz := by
+    rcases x with y | y
+    · exact (r₁.size_le y z hz).trans ((g₁.size.mono (hsz.le_inl a b y)).trans
+        ((le_max_left _ _).trans (Nat.le_succ _)))
+    · exact (r₂.size_le y z hz).trans ((g₂.size.mono (hsz.le_inr a b y)).trans
+        ((le_max_right _ _).trans (Nat.le_succ _)))
+
+variable (sz π q allows) in
+/-- The realizer `()` of the constant unit, at no time and the constant size of the unit. -/
+@[expose] def unit (a : FOTy B.G) :
+    GradedRealizer sz π q allows (a := a) (b := .unit) (TimeGrade.const 0 (sz .unit PUnit.unit))
+      fun _ => (Pure.pure PUnit.unit : PFunctor.FreeM _ _) where
+  body := Tm.unit
+  firstOrder := .unit
+  cost_le _ := by simp [Tm.eval_unit]
+  den_eq _ := by simp [Tm.den_unit]
+  size_le _ y hy := by
+    rw [FreeM.reachableUnder_pure, Set.mem_singleton_iff] at hy
+    rw [hy, TimeGrade.const_size]
+
+variable (sz π q allows) in
+/-- The realizer `case (fst x) (inl (y, snd x)) (inr (y, snd x))` that distributes a pair over the
+sum in its first component, at the grade `TimeGrade.distrib k`, for a bound `k` on the step price
+and a sizing with `IsSumSize` and `IsProdSize`. -/
+@[expose] def distrib (hsum : IsSumSize sz) (hprod : IsProdSize sz) (a b c : FOTy B.G) {k : ℕ}
+    (hk : π.step ≤ k) :
+    GradedRealizer sz π q allows (a := .prod (.sum a b) c) (b := .sum (.prod a c) (.prod b c))
+      (TimeGrade.distrib k) fun x => (Pure.pure
+        (Sum.elim (fun l => Sum.inl (l, x.2)) (fun r => Sum.inr (r, x.2)) x.1) :
+          PFunctor.FreeM _ _) where
+  body := Tm.case (Tm.fst (Tm.var .zero))
+    (Tm.inl (Tm.pair (Tm.var .zero) (Tm.snd (Tm.var (.succ .zero)))))
+    (Tm.inr (Tm.pair (Tm.var .zero) (Tm.snd (Tm.var (.succ .zero)))))
+  firstOrder := .case (FOTy.firstOrder_toTy a) (FOTy.firstOrder_toTy b) (.fst (.var _))
+    (.inl (FOTy.firstOrder_toTy (.prod b c)) (.pair (.var _) (.snd (.var _))))
+    (.inr (FOTy.firstOrder_toTy (.prod a c)) (.pair (.var _) (.snd (.var _))))
+  cost_le x := by
+    rcases x with ⟨y | y, w⟩ <;>
+    · simp only [Tm.eval_case, Tm.eval_fst, Tm.eval_inl, Tm.eval_inr, Tm.eval_pair, Tm.eval_snd,
+        Tm.eval_var, inputEnv, Val.ofData, pure_bind, Env.cons_zero, Env.cons_succ,
+        TimeGrade.distrib_time]
+      rw [costUnder_tick_bind]
+      simpa using (by exact_mod_cast hk : π.step ≤ (k : ℕ∞))
+  den_eq x := by
+    rcases x with ⟨y | y, w⟩ <;>
+      simp [Tm.den_case, Tm.den_fst, Tm.den_inl, Tm.den_inr, Tm.den_pair, Tm.den_snd, Tm.den_var,
+        inputEnv, Val.ofData, Val.toData]
+  size_le x z hz := by
+    rw [FreeM.reachableUnder_pure, Set.mem_singleton_iff] at hz
+    subst hz
+    rcases x with ⟨y | y, w⟩
+    · have h₁ := hsum.le_inl a b y
+      have h₂ := hprod.le_fst (.sum a b) c (.inl y) w
+      have h₃ := hprod.le_snd (.sum a b) c (.inl y) w
+      have h₄ := hsum.inl_le (.prod a c) (.prod b c) (y, w)
+      have h₅ := hprod.prod_le a c y w
+      rw [TimeGrade.distrib_size]
+      dsimp only [Sum.elim_inl] at h₄ ⊢
+      omega
+    · have h₁ := hsum.le_inr a b y
+      have h₂ := hprod.le_fst (.sum a b) c (.inr y) w
+      have h₃ := hprod.le_snd (.sum a b) c (.inr y) w
+      have h₄ := hsum.inr_le (.prod a c) (.prod b c) (y, w)
+      have h₅ := hprod.prod_le b c y w
+      rw [TimeGrade.distrib_size]
+      dsimp only [Sum.elim_inr] at h₄ ⊢
+      omega
 
 end GradedRealizer
 
