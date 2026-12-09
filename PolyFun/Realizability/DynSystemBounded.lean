@@ -19,8 +19,8 @@ measure of the states. The measure grows additively from the states of an invari
 It is polynomial in the encoded size of a state, and on the invariant the encoded size is
 polynomial in it. After a finite orbit from a state of the invariant, the encoded state then has
 size polynomial in its first size plus the summed growth of the directions taken
-(`DynSystem.BoundedRealization.exists_size_last_le`). The state is bounded by the interaction, as
-an activation budget, rather than by the number of steps.
+(`DynSystem.BoundedRealization.exists_size_last_le`). The bound depends on the sizes of the
+directions that the steps take, and not only on the number of steps.
 
 The measure is not fixed to the encoded size. `StepClass.IsPolySize` bounds the encoded size of a
 pair by a polynomial in the sizes of its components, not by their sum. Additive growth of each

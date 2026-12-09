@@ -12,13 +12,14 @@ public import PolyFun.PFunctor.Dynamical.Run
 /-!
 # Additive growth of dynamical systems
 
-A measure on the states of a system, such as the length of an encoded state, *grows additively*
-when each step from a state of an invariant reaches a state of the invariant whose measure is at
-most the measure before plus a growth. The growth depends only on the flattened direction index
-`⟨expose state, direction⟩` of the step. Along a finite orbit the measure then grows by at most the
-summed growth of the directions taken (`DynSystem.GrowsAdditively.prefix_last`). A bound on the
-measure in terms of the measure one step before does not give this: a system that doubles its
-measure at each step meets a linear bound per step and reaches measure `2 ^ n` after `n` steps.
+Let a system carry a measure on its states, such as the length of an encoded state. The measure
+*grows additively* when each step from a state of an invariant reaches a state of the invariant
+whose measure is at most the measure before plus a growth. The growth depends only on the
+flattened direction index `⟨expose state, direction⟩` of the step. Along a finite orbit the measure
+then grows by at most the summed growth of the directions taken
+(`DynSystem.GrowsAdditively.prefix_last`). A bound on the measure in terms of the measure one step
+before does not give this. A system that doubles its measure at each step meets a linear bound per
+step, and it reaches measure `2 ^ n` after `n` steps.
 
 Additive growth is closed under wrapping, if the outer growth of each step is at least the growth of
 the direction that it pulls back to (`DynSystem.GrowsAdditively.wrap`). It is also closed under
