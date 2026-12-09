@@ -40,10 +40,9 @@ The property is closed under the following constructions:
   answers of the target. This is the direction of a lowering, such as a codec lens from a typed
   oracle into the word oracle.
 
-A reply bound in the size of the whole query does not bound a loop. If the next query is computed
-from the last reply, each round can apply the polynomial again. The loop rules therefore keep their
-invariants on the loop state, and a sized interface discharges only the bounds of the calls in the
-loop body.
+Under the relation that admits every answer, the property depends only on the representations of
+the positions and answer indices, so it is a property of an interface with its representations.
+Pullback along an admissible lens keeps it only at the answers that the lens reaches.
 
 ## Main definitions
 
@@ -61,6 +60,19 @@ loop body.
   `PFunctor.DynSystem.DynComputation.InterfaceBoundary.IsSized.sum`,
   `PFunctor.DynSystem.DynComputation.InterfaceBoundary.IsSized.of_isAdmissible`: closure under
   fewer allowed answers, finite interfaces, sums and pullback along admissible lenses.
+
+## Limits
+
+A reply bound in the size of the whole query does not bound a loop. If the next query is computed
+from the last reply, each round can apply the polynomial again. The loop rules therefore keep their
+invariants on the loop state, and a sized interface discharges only the bounds of the calls in the
+loop body.
+
+A sized interface makes a derivation uniform in the parameters that only change the size of the
+answers, such as a digest width. Other families change their input type or their recursion with a
+parameter, such as the builder of a Merkle tree of depth `d`. Such a family needs one input type
+for all values of the parameter, and its recursion written as one of the polynomial loops. The
+reply bound supplies neither.
 -/
 
 @[expose] public section

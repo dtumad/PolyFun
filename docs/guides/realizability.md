@@ -401,6 +401,22 @@ assemble such bounds. `IsPolyBounded.comp` and `IsPolyBounded.sumElim` carry the
 admissible map and through a case analysis on a sum, and `IsPolyBounded.exists_le_of_size_le`
 through a polynomial bound on the size of an argument.
 
+An interface can state the bound that `out_le` needs once, for every call.
+[`Realizability/Sized`](../../PolyFun/Realizability/Sized.lean) defines
+`InterfaceBoundary.IsSized ib allows`: some bound, polynomial in the encoded size of a position,
+bounds the encoded size of every answer index at that position that `allows` admits. The answer
+type of a polynomial functor depends on the position, so a sized interface can have answers of
+every size. A random oracle whose call on `(n, x)` replies with `n` bits is one sized interface for
+all widths `n`, once `n` is in unary. Over a sized interface, `IsSized.exists_size_answer_le` gives
+`out_le` from the admissibility of the query and answer maps, at every input. The call rules keep
+`out_le` as their hypothesis, because it also holds for answer maps that truncate the answers of an
+unsized interface. The property holds under fewer allowed answers (`IsSized.mono_allows`), for
+finitely many answer indices (`isSized_of_finite`), for sums of interfaces (`IsSized.sum`), and
+from the target to the source of an admissible lens, at the answers the lens pulls back
+(`IsSized.of_isAdmissible`). A reply bound in the size of the whole query does not bound a loop
+whose next query reads the last reply, since each round can apply the polynomial again. The loop
+rules keep their invariants, and a sized interface discharges only the calls in the loop body.
+
 In a sequential composition the second run starts at a result of the first, and its rounds and space
 are polynomial in the size of that result. `PolyRun.exists_result_le` bounds that size by a
 polynomial in the input, at every input in the domain of the first run. The first run's state at a
@@ -506,8 +522,9 @@ with reachability by allowed answers as the invariant and `space` as the size bo
 law off `Implements.map_some_liftM_eq_map_result?_iterateM_stutterStep` at `PMF`.
 `Handler.isPPTOn_of_finite_cases` supplies the handler hypothesis for a handler that answers
 finitely many tagged kinds of request, each with a strict PPT procedure. The same handler
-certificate bounds the results of a call at the answers the handler can give, which is the
-hypothesis `out_le` of `PolyRun.call` on every domain (`PolyRun.exists_size_answer_le_of_isPPTOn`).
+certificate makes the interface sized at the answers the handler can give
+(`InterfaceBoundary.isSized_of_isPPTOn`), which bounds the results of a call: the hypothesis
+`out_le` of `PolyRun.call` on every domain (`PolyRun.exists_size_answer_le_of_isPPTOn`).
 `Lens.isAdmissible_id_multiTapePolyTime` gives the tag test of a call once the position of an index
 can be read off in polynomial time. A call against such a handler then needs only polynomial-time
 maps: its query, its answer map and the map that reads the position of an index.
@@ -581,6 +598,12 @@ lens is admissible from `typedBoundary` under the premises of cslib-frontier's
 `IsOraclePPTOn.queryWord`. So the derivation stays over the program's own typed interface, where
 typed answers bound the state without any bound on word replies, and
 `IsPolyRealizableWithSilentOn.isOraclePPTOn_ofCodec` makes the lowered program strict oracle PPT.
+When each encoded reply fits a cap computed in unary in polynomial time from the query, the typed
+interface is sized at `typedBoundary` (`typedBoundary.isSized`), and each call rule takes its bound
+from the interface. In
+[`PolyFunFrontierTest/SizedOracle`](../../PolyFunFrontier/PolyFunFrontierTest/SizedOracle.lean),
+the random oracle of every width is one such interface. A two-leaf Merkle node, and a hash chain of
+`k` calls with `k` and the width in unary, are each one `IsOraclePPTOn` statement over all widths.
 That the lowered program runs as the typed one against the codec's word oracle is handler
 transport along the lens (`runWith_wordOracle_mapLens_ofCodec`); it does not mention machines.
 
@@ -1370,6 +1393,15 @@ code for the host operations, bounded administrative normalization, encoded stat
 actual work costs still require executable certificates. In particular, a syntactic query bound
 alone does not establish strict PPT.
 
+- **Sized interfaces give uniformity in the width, not in the shape of a recursion.** A
+  sized interface bounds every answer at every input, so a derivation over it is one statement for
+  all parameters that only grow the answers, such as a digest width. It does not cover a family
+  whose input type or program structure changes with a parameter. A Merkle tree of depth `d` takes
+  an input type that depends on `d`, and its builder recurses on the tree, while the polynomial
+  loops are `foldlM`, `findSomeM?` and `iterateM`. A derivation uniform in `d` needs one input type
+  for all depths, and the builder as a loop. One such loop builds the tree from left to right and
+  keeps a stack of pending subtree labels. It makes the same calls in the same order as the
+  recursive builder. Neither the input type nor the loop is in the library.
 - **Handler substitution charges the adversary's readout twice.** The product transition of
   `QuantitativeRealization.wrapState` recomputes the adversary's readout to learn which query is
   pending, so `ExecutionCost.handled` doubles the adversary's work. Removing the factor needs

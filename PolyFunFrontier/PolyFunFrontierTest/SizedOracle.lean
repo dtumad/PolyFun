@@ -30,15 +30,15 @@ statement over all widths:
   together (`node_isOraclePPTOn`). Its derivation is three calls and two binds, with no bound
   stated by hand.
 * `chain` hashes a word `k` times at width `n`, with `k` and `n` read from the input in unary
-  (`chain_isOraclePPTOn`). It is the counted loop rule over one call. The loop invariant keeps
-  the current word no longer than the start word and `n` together. The reply bound of the
+  (`chain_isOraclePPTOn`). It is the counted loop rule over one call. The loop invariant bounds
+  the length of the current word by the length of the start word plus `n`. The reply bound of the
   interface is in the size of the whole call, which contains the current word, so it does not
   bound the loop state by itself. The invariant holds because a reply at width `n` has `n` bits
   whatever the word.
 
 These tests fail if the call rules stop taking the reply bound of a sized interface as their
-`out_le`, if `typedBoundary.isSized` stops applying to a codec whose replies fit a polynomial cap,
-or if the loop rule needs a bound that depends on `k` or `n`.
+`out_le`, or if `typedBoundary.isSized` stops applying to a codec whose replies fit a polynomial
+cap. They also fail if the loop rule comes to need a bound that depends on `k` or `n`.
 
 Two checks show what the reply bound excludes. No constant bounds the answer indices of `Uniform`
 (`not_exists_size_idx_le_const`): a derivation at one width can bound each answer by a constant,
@@ -193,8 +193,8 @@ def chain (input : ℕ × ℕ × List Bool) : ProbOracleComp Digest (List Bool) 
 /-- The input of a chain: the length and the width in unary, and the start word. -/
 abbrev chainEnc : ℕ × ℕ × List Bool ↪ List Bool := encPair encUnary (encPair encUnary encBits)
 
-/-- The chain, derived by the counted loop rule over one hash. The invariant keeps the current word
-no longer than the start word and the width together. -/
+/-- The chain, derived by the counted loop rule over one hash. The invariant bounds the length of
+the current word by the length of the start word plus the width. -/
 theorem chain_isPolyRealizableWithSilentOn :
     IsPolyRealizableWithSilentOn multiTapePolyTime
       (typedBoundary codec queryEnc chainEnc encBits).withSilent (fun _ _ => True) Set.univ
