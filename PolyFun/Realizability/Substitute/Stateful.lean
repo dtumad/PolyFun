@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.Realizability.Substitute
+public import PolyFun.PFunctor.Dynamical.Growth
 public import PolyFun.PFunctor.Handler.CostedOn
 public import PolyFun.PFunctor.Handler.Stateful
 
@@ -50,6 +51,8 @@ position. The loop's invariant then bounds the handler's state by the size of `i
 `G input` per round of the outer run, where `G input` bounds the growth at the requests that the
 outer run exposes from `input`. It is stated without subtraction: the size of the state plus
 `G input` per round left is at most the size of `init input` plus `G input` per round at the start.
+For a handler that makes no call, additive growth is the additive growth of its responder as a
+dynamical system (`Handler.Stateful.growsAdditively_toFreeM_iff`).
 
 On programs, `Handler.Stateful.leavesSatisfyUnder_run` gives the same bound: a program within the
 budget `B` under a charge that dominates the growth ends in a state at most `B` larger, and
@@ -71,6 +74,8 @@ without silent calls.
   answer.
 * `PFunctor.Handler.Stateful.GrowsAdditively`: each answer grows the handler's state by at most an
   amount that depends on the request.
+* `PFunctor.Handler.Stateful.toFreeM`: a pure stateful handler as one over free programs that makes
+  no call.
 * `PFunctor.Handler.Stateful.mapLensInl`: a stateful handler relabelled into `r + y`.
 * `PFunctor.DynSystem.DynComputation.Boundary.statefulImplementation`: the boundary of a family that
   answers the requests of a boundary from a state, over another interface.
@@ -84,6 +89,8 @@ without silent calls.
 * `PFunctor.Handler.Stateful.leavesSatisfyUnder_run`,
   `PFunctor.Handler.Stateful.leavesSatisfyUnder_run_of_callsIn`: the last state of a stateful run
   is at most the budget, or the calls times the growth, larger than the first.
+* `PFunctor.Handler.Stateful.growsAdditively_toFreeM_iff`: a pure handler grows additively exactly
+  when its responder does as a dynamical system (`DynSystem.GrowsAdditively`).
 * `PFunctor.DynSystem.DynComputation.PolyRun.implements_substituteStateful`: the composite
   implements the program run through the handler, with the call `tick` after each answer.
 * `PFunctor.DynSystem.DynComputation.IsPolyRealizableOn.substituteStateful`: the closure rule of
@@ -235,6 +242,24 @@ theorem leavesSatisfyUnder_run_of_callsIn {size : σ → ℕ} {growth : p.A → 
   rw [map_zero] at hx
   exact leavesSatisfyUnder_run hh (c := fun _ => G)
     (hx.mono_charge fun _ => (one_mul G).ge) hG hstate
+
+/-! ## Pure handlers as responders -/
+
+/-- A pure stateful handler as a handler over free programs that answers each request without a
+call. -/
+@[expose]
+def toFreeM (h : Stateful Id σ p) : Stateful (FreeM r) σ p where
+  toFun position := StateT.mk fun state => FreeM.pure ((h position).run state)
+
+/-- A pure stateful handler grows additively, along any allowed answers, exactly when its responder
+grows additively as a dynamical system with the growth of the query. -/
+theorem growsAdditively_toFreeM_iff (h : Stateful Id σ p) (inv : σ → Prop)
+    (allows : ∀ position, r.B position → Prop) (size : σ → ℕ) (growth : p.A → ℕ) :
+    h.toFreeM.GrowsAdditively inv allows size growth ↔
+      (Responder.equivStateful.symm h).GrowsAdditively inv size fun index => growth index.2.1 := by
+  rw [Responder.growsAdditively_iff]
+  exact ⟨fun hh state hstate position => hh position state hstate,
+    fun hh position state hstate => hh state hstate position⟩
 
 end Handler.Stateful
 
