@@ -31,6 +31,7 @@ asymptotic resource bound.
 | Define represented types and allowed functions | [StepClass](../../PolyFun/Realizability/StepClass.lean) |
 | State a program realization with a fixed boundary | [Basic](../../PolyFun/Realizability/Basic.lean), [first-order maps](../../PolyFun/Realizability/Machine.lean) |
 | Realize a non-returning dynamical system | [DynSystem](../../PolyFun/Realizability/DynSystem.lean) |
+| Bound the state of a dynamical system by its interaction | [DynSystemBounded](../../PolyFun/Realizability/DynSystemBounded.lean), [additive growth](../../PolyFun/PFunctor/Dynamical/Growth.lean), [bounded systems](#bounded-dynamical-systems) |
 | Compose qualitative realizations | [Closure](../../PolyFun/Realizability/Closure.lean), [DynSystemClosure](../../PolyFun/Realizability/DynSystemClosure.lean) |
 | Use finite, computable, or word-function instances | [Instances](../../PolyFun/Realizability/Instances.lean) |
 | Prove that terms over a binding signature denote admissible functions | [Scoped](../../PolyFun/Realizability/Scoped.lean), [scoped programs](ipfunctor.md#binding-signatures-and-native-ir) |
@@ -803,6 +804,56 @@ substitutes an implementation that makes two calls into a source that branches o
 with `IsPolyRealizableWithSilentOn.substitute_multiTapePolyTime`, and derives a word of fair bits
 with `sampleBits_multiTapePolyTime`.
 
+### Bounded dynamical systems
+
+`PolyRun` bounds a returning machine by its input. A non-returning system has no input, so
+`DynSystem.BoundedRealization` (in
+[`Realizability/DynSystemBounded`](../../PolyFun/Realizability/DynSystemBounded.lean)) bounds its
+state by its interaction. It extends `DynSystem.Realization` with an invariant, a measure of the
+states and a growth on direction indices:
+
+```lean
+structure BoundedRealization (C) [C.HasProd] [C.HasOption] [C.HasSize] (bd) (system)
+    extends Realization C bd system where
+  inv : State → Prop
+  measure : State → ℕ
+  growth : p.Idx → ℕ
+  growsAdditively : system.GrowsAdditively inv measure growth
+  growth_poly : IsPolyBounded bd.idx growth
+  measure_poly : IsPolyBounded state measure
+  size_le : ∃ c d, ∀ state', inv state' → size state state' ≤ c * (measure state' + 1) ^ d
+```
+
+`DynSystem.GrowsAdditively` (in
+[`PFunctor/Dynamical/Growth`](../../PolyFun/PFunctor/Dynamical/Growth.lean)) says that each step from a state of `inv` reaches a state of `inv` whose measure is at most the
+growth of the step's index larger. `GrowsAdditively.prefix_last` sums the growth along a finite
+orbit (`Prefix`). `BoundedRealization.exists_size_last_le` turns the sum into a polynomial bound on
+the encoded state, in its first size plus the summed growth of the directions taken. A polynomial
+bound on one step does not iterate. A system that doubles its state is linear in each step and
+exponential over `n` steps, as
+[the regression](../../PolyFunTest/Realizability/DynSystemBounded.lean) checks.
+
+The measure is a separate field because the encoded size of a pair is polynomial, not additive, in
+the sizes of its components (`IsPolySize.size_prod_le`). `BoundedRealization.choiceProd` measures a
+pair by the sum of the two measures, which grows additively. The encoded pair is polynomial in that
+sum, so the closure needs no additive law for the sizes of pairs.
+
+`BoundedRealization.wrap` and `BoundedRealization.choiceProd` take an outer growth that is, at each
+step, at least the growth of the direction that the step pulls back to. The certificate
+`Lens.IsDynAdmissible.onPull` does not provide one, because the pullback reads the source position
+as well as the outer index. For example, a system that adds the direction to its exposed state
+grows by the direction. Closed with the section `n ↦ n`, it doubles its state, and every outer index
+is the same. `IsBoundedRealizableBy.wrap` and `IsBoundedRealizableBy.wrapChoiceProd` build the outer
+growth when the pulled-back index has size polynomial in the outer index alone.
+
+A pure stateful handler grows additively in the sense of `Handler.Stateful.GrowsAdditively` exactly
+when its responder grows additively as a system (`Handler.Stateful.growsAdditively_toFreeM_iff`).
+The two realizability boundaries differ. A bounded realization of a responder must represent
+`(q ⊸ y).Idx`, whose positions are whole answer sections, and these have no finite encoding when
+`q` has infinitely many queries. The stateful substitution rules represent a handler by
+`Boundary.statefulImplementation` instead, which reads a request with a state and returns an
+answer index with the next state.
+
 ## Quantitative Realizability
 
 `QuantitativeStepClass C` retains executable evidence without declaring a
@@ -1436,6 +1487,8 @@ alone does not establish strict PPT.
   records a composition derivation until that happens, and coincides with the
    direct view under the contract
    (`generatedRealizableSubTheory_eq_realizableSubTheory`).
+  The contract is qualitative. Bounded realizations
+  ([bounded systems](#bounded-dynamical-systems)) have no counterpart in it.
 - **`ImplementsWithin` is pinned to a uniform `ℕ` budget.** Its charge-generic
   counterpart is `DynComputation.ImplementsWithinCharge`, with
   `implementsWithin_iff_implementsWithinCharge_one` for the unit charge; the
