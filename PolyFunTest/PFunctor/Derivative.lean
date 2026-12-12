@@ -20,7 +20,9 @@ Examples here fail under each of these changes to `PolyFun.PFunctor.Derivative`:
 * a power rule that renumbers the remaining directions in decreasing order;
 * no instance `PFunctor.instDecidableEqDerivativeB`;
 * an inverse of the chain rule on positions taken from bijectivity;
-* decidable equality of directions supplied classically for every polynomial functor.
+* decidable equality of directions supplied classically for every polynomial functor;
+* a plug lens that does not reduce on closed terms, that has no `IsCartesian` instance, or whose
+  `y` shares the universes of the polynomial functor.
 -/
 
 @[expose] public section
@@ -247,5 +249,25 @@ have positions and directions in four different universes. -/
 example (P : PFunctor.{0, 1}) (Q : PFunctor.{2, 3}) :
     Function.Bijective (Lens.derivativeComp P Q).toFunA ∧ (Lens.derivativeComp P Q).IsCartesian :=
   ⟨Lens.derivativeComp_toFunA_bijective P Q, inferInstance⟩
+
+/-! ## The plug lens -/
+
+/-! The plug lens sends the hole to the direction of `y`, and another direction to itself. Both
+hold by `rfl`. -/
+
+example :
+    (Lens.derivativePlug.{0, 0, 0, 0} P).toFunB (⟨true, (1 : Fin 3)⟩, PUnit.unit) (1 : Fin 3) =
+      .inr PUnit.unit :=
+  rfl
+
+example :
+    (Lens.derivativePlug.{0, 0, 0, 0} P).toFunB (⟨true, (1 : Fin 3)⟩, PUnit.unit) (2 : Fin 3) =
+      .inl ⟨(2 : Fin 3), by decide⟩ :=
+  rfl
+
+/-! The plug lens is cartesian, with the positions and directions of `y` in universes of their
+own. -/
+
+example : (Lens.derivativePlug.{0, 0, 1, 2} P).IsCartesian := inferInstance
 
 end PFunctor.DerivativeCanary

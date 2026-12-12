@@ -398,6 +398,10 @@ and the value. It takes no hypothesis. `Obj.plug d v` puts `v` at the hole of th
 It compares each direction with the hole, so it takes `[∀ a, DecidableEq (P.B a)]`. The two are
 inverse (`Obj.plug_unplug`, `Obj.unplug_plug`, `Obj.unplugEquiv`).
 
+`Lens.derivativePlug P` is the lens from `derivative P * y` to `P` of Niu–Spivak Example 3.22.
+It forgets the hole on positions, and it is cartesian. Its action on objects is `Obj.plug`
+(`Lens.mapObj_derivativePlug`).
+
 The rules of calculus are equivalences `≃ₚ` in `PFunctor.Equiv`: `derivativeSumEquiv`,
 `derivativeProdEquiv`, `derivativeCEquiv`, `derivativeYEquiv`, `derivativeMonomialFinEquiv` and
 `derivativeCompEquiv`. Only the chain rule takes decidable equality of directions, and only of

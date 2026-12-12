@@ -22,7 +22,8 @@ the hole. Its directions are the other directions of that position. An element o
 `PFunctor.Obj.unplug` takes the value at a direction out of a layer, and returns the context and
 the value. `PFunctor.Obj.plug` puts a value at the hole of a context. Taking a value out takes no
 hypothesis. Putting one back compares each direction with the hole, so it takes decidable
-equality on directions.
+equality on directions. Putting a value back is also a lens, `PFunctor.Lens.derivativePlug`, from
+`derivative P * y` to `P`.
 
 The derivative satisfies the rules of calculus, each as an equivalence of polynomial functors.
 They are the sum rule, the product rule, the rules for a constant, for `y` and for a finite
@@ -35,6 +36,7 @@ power, and the chain rule for composition.
   put a value at the hole of a context.
 * `PFunctor.Obj.unplugEquiv`: a layer with a marked direction is a one-hole context together
   with the value at the hole.
+* `PFunctor.Lens.derivativePlug`: the plug lens from `derivative P * y` to `P`.
 * `PFunctor.Equiv.derivativeSumEquiv`, `PFunctor.Equiv.derivativeProdEquiv`: the sum rule and
   the product rule.
 * `PFunctor.Equiv.derivativeCEquiv`, `PFunctor.Equiv.derivativeYEquiv`,
@@ -52,6 +54,9 @@ power, and the chain rule for composition.
   the layer.
 * `PFunctor.Obj.plug_snd_eq_funSplitAt_symm`: at a fixed position and hole, putting a value back
   is the inverse of Mathlib's `Equiv.funSplitAt`.
+* `PFunctor.Lens.mapObj_derivativePlug` and the instance
+  `PFunctor.Lens.derivativePlug.instIsCartesian`: the plug lens acts on objects as
+  `PFunctor.Obj.plug`, and it is cartesian.
 * `PFunctor.Lens.derivativeComp_toFunA_bijective` and the instance
   `PFunctor.Lens.derivativeComp.instIsCartesian`: the chain rule lens is a bijection on
   positions and on the directions of each position, with no decidability hypothesis.
@@ -61,8 +66,9 @@ power, and the chain rule for composition.
 The directions of the derivative are the subtype `{b // b ≠ hole}`. The definition and the
 rules for sums, products, constants, `y` and finite powers therefore take no decidability
 hypothesis, and `PFunctor.Obj.unplug` is the restriction of a function to that subtype.
-`PFunctor.Obj.plug` and `PFunctor.Equiv.derivativeCompEquiv` build a function on all directions
-from one on the subtype, by comparing each direction with the hole.
+`PFunctor.Obj.plug`, `PFunctor.Lens.derivativePlug` and `PFunctor.Equiv.derivativeCompEquiv`
+build a function on all directions from one on the subtype, by comparing each direction with the
+hole.
 
 `PFunctor.derivative` carries no reducibility attribute. Instance search does not unfold it, so
 `PFunctor.instDecidableEqDerivativeB` states decidable equality of its directions.
@@ -74,7 +80,8 @@ complement of a point in a sum type and in a sigma type, in
 
 ## References
 
-McBride [McB01] and Abbott, Altenkirch, Ghani and McBride [AAGM03]; see `REFERENCES.md`.
+McBride [McB01] and Abbott, Altenkirch, Ghani and McBride [AAGM03]. The derivative and the plug
+lens are Example 3.22 of Niu and Spivak [NS24]. See `REFERENCES.md`.
 -/
 
 @[expose] public section
@@ -87,10 +94,13 @@ namespace PFunctor
 
 /-- The derivative of a polynomial functor: a position is a position of `P` with one of its
 directions, the hole, and its directions are the other directions of that position. An element
-of `(derivative P).Obj α` is a layer of `P` with the value at the hole missing. -/
+of `(derivative P).Obj α` is a layer of `P` with the value at the hole missing
+(Niu–Spivak Example 3.22). -/
 def derivative (P : PFunctor.{uA, uB}) : PFunctor.{max uA uB, uB} :=
   ⟨P.Idx, fun i => {b : P.B i.1 // b ≠ i.2}⟩
 
+/-- The positions of the derivative are the directions of `P`, each with its position
+(Niu–Spivak Exercise 3.25). -/
 theorem derivative_A (P : PFunctor.{uA, uB}) : (derivative P).A = P.Idx :=
   rfl
 
@@ -206,6 +216,54 @@ theorem unplugEquiv_symm_apply (y : (derivative P).Obj α × α) :
   rfl
 
 end Obj
+
+/-! ## The plug lens -/
+
+namespace Lens
+
+/-- The plug lens from `derivative P * y` to `P` (Niu–Spivak Example 3.22 and Exercise 3.23).
+On positions it forgets the hole. On directions it sends the hole to the direction of `y`, and
+each other direction to itself. Its action on objects is `PFunctor.Obj.plug`
+(`PFunctor.Lens.mapObj_derivativePlug`). -/
+def derivativePlug (P : PFunctor.{uA, uB}) [∀ a, DecidableEq (P.B a)] :
+    Lens (derivative P * y.{uA₁, uB₁} : PFunctor.{max uA uB uA₁, max uB uB₁}) P where
+  toFunA := fun x => x.1.1
+  toFunB := fun x b => if h : b = x.1.2 then .inr PUnit.unit else .inl ⟨b, h⟩
+
+/-- The plug lens is cartesian: the directions of a position of `P` are the directions other
+than the hole, together with the hole. -/
+instance derivativePlug.instIsCartesian (P : PFunctor.{uA, uB}) [∀ a, DecidableEq (P.B a)] :
+    (derivativePlug.{uA, uB, uA₁, uB₁} P).IsCartesian where
+  bijective x := by
+    refine ⟨fun (b b' : P.B x.1.1) h => ?_, ?_⟩
+    · replace h : (if h : b = x.1.2 then Sum.inr PUnit.unit else Sum.inl ⟨b, h⟩ :
+          {b : P.B x.1.1 // b ≠ x.1.2} ⊕ PUnit.{uB₁ + 1}) =
+        if h : b' = x.1.2 then Sum.inr PUnit.unit else Sum.inl ⟨b', h⟩ := h
+      by_cases hb : b = x.1.2 <;> by_cases hb' : b' = x.1.2
+      · rw [hb, hb']
+      · rw [dite_eq_left hb, dite_eq_right hb'] at h
+        exact absurd h Sum.inr_ne_inl
+      · rw [dite_eq_right hb, dite_eq_left hb'] at h
+        exact absurd h Sum.inl_ne_inr
+      · rw [dite_eq_right hb, dite_eq_right hb'] at h
+        exact congrArg Subtype.val (Sum.inl.inj h)
+    · rintro (b | u)
+      · exact ⟨b.1, dite_eq_right b.2⟩
+      · exact ⟨x.1.2, dite_eq_left rfl⟩
+
+/-- The plug lens acts on objects as `PFunctor.Obj.plug`: it sends a one-hole context paired
+with a value to the layer with the value at the hole. -/
+theorem mapObj_derivativePlug {P : PFunctor.{uA, uB}} [∀ a, DecidableEq (P.B a)] {α : Type v}
+    (d : (derivative P).Obj α) (v : α) :
+    (derivativePlug.{uA, uB, uA₁, uB₁} P).mapObj
+        (Obj.mk (P := (derivative P * y.{uA₁, uB₁} : PFunctor.{max uA uB uA₁, max uB uB₁}))
+          (d.fst, PUnit.unit) (Sum.elim d.snd fun _ => v)) =
+      d.plug v :=
+  Obj.ext rfl (heq_of_eq (funext fun (b : P.B d.fst.1) =>
+    apply_dite (Sum.elim d.snd fun _ => v) (b = d.fst.2) (fun _ => Sum.inr PUnit.unit)
+      fun h => Sum.inl ⟨b, h⟩))
+
+end Lens
 
 /-! ## The rules of calculus -/
 
