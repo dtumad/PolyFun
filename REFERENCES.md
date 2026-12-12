@@ -624,6 +624,31 @@ for program-tree signatures.
 
 Used in: `PolyFun/PFunctor/Free/Code.lean`.
 
+### McB01 — McBride, *The derivative of a regular type is its type of one-hole contexts*
+
+Conor McBride.
+*The Derivative of a Regular Type is its Type of One-Hole Contexts*.
+Manuscript, 2001.
+
+The type of one-hole contexts of a regular type, computed by the rules of differential
+calculus.
+
+Used in: `PolyFun/PFunctor/Derivative.lean`.
+
+### AAGM03 — Abbott, Altenkirch, Ghani, McBride, *Derivatives of containers*
+
+Michael Abbott, Thorsten Altenkirch, Neil Ghani, and Conor McBride.
+*Derivatives of Containers*.
+In *Typed Lambda Calculi and Applications (TLCA 2003)*, Lecture Notes in Computer Science,
+pp. 16–30, 2003.
+DOI: <https://doi.org/10.1007/3-540-44904-3_2>
+
+The derivative of a container: its shapes are a shape with one of its positions, and its
+positions are the other positions of that shape. The sum, product and chain rules hold for
+containers.
+
+Used in: `PolyFun/PFunctor/Derivative.lean`.
+
 ### Gavranović, *TensorType*
 
 In Bruno Gavranović's TensorType, a tensor's shape determines the indices of its entries.
