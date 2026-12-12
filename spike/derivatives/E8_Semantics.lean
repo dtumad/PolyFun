@@ -1,4 +1,5 @@
 import PolyFun.PFunctor.Free.Cursor
+import ToCslib.Data.PFunctor.Free.Basic
 import PolyFun.PFunctor.Free.Measure.Lintegral
 import Mathlib.Algebra.Order.Chebyshev
 
@@ -19,8 +20,12 @@ Spike file, not library code. It tests five statements about the fold `wpFold` o
 * When the cut is at a query, the two runs either give the same answer there or different ones.
   The different-answer part is the fork, and the same-answer part is at most the largest point
   mass of the answer measure times the expectation (`sq_wpFold_le_forkAtQuery_add`).
-* Summing over a finite family of cut positions gives the forking bound for any answer measures
-  (`forking_bound`).
+* Summing over a finite family of cuts gives the forking bound for any answer measures
+  (`forking_bound`). A cut is any prefix of the program that returns what is left; cutting after a
+  number of answers (`forking_bound_depth`) and cutting by a rule on cursors
+  (`forking_bound_rules`) are instances. The proof is three lemmas: the shared prefix
+  (`wpFold_prefix`), two completions (`wpFold_forkAfter`), and the weighted diagonal
+  (`sq_headValue_le`).
 -/
 
 universe uA uB v w
@@ -491,11 +496,20 @@ theorem cutAt_bind_id : (i : ℕ) → (t : FreeM P α) → (cutAt i t).bind id =
   | i + 1, .liftBind a next =>
     congrArg (FreeM.liftBind a) (funext fun b => cutAt_bind_id i (next b))
 
+/-- **Shared prefix.** A prefix of a program is a program `pre` that returns what is left, with
+`pre.bind id = t`. The fold of the program is the fold of the prefix of the fold of what is
+left, for any spec. -/
+theorem wpFold_prefix {l : Type w} (Φ : OpSpec P l) {pre : FreeM P (FreeM P α)} {t : FreeM P α}
+    (hpre : pre.bind id = t) (post : α → l) :
+    wpFold Φ pre (fun r => wpFold Φ r post) = wpFold Φ t post := by
+  subst hpre
+  rw [wpFold_bind']
+  rfl
+
 /-- The fold of a program is the fold to the cut of the fold of what is left, for any spec. -/
 theorem wpFold_cutAt {l : Type w} (Φ : OpSpec P l) (i : ℕ) (t : FreeM P α) (post : α → l) :
-    wpFold Φ (cutAt i t) (fun r => wpFold Φ r post) = wpFold Φ t post := by
-  conv_rhs => rw [← cutAt_bind_id i t, wpFold_bind']
-  rfl
+    wpFold Φ (cutAt i t) (fun r => wpFold Φ r post) = wpFold Φ t post :=
+  wpFold_prefix Φ (cutAt_bind_id i t) post
 
 /-- The square of a finite sum is at most the number of terms times the sum of the squares.
 Mathlib's `sq_sum_le_card_mul_sum_sq` needs a strict ordered ring, which `ℝ≥0∞` is not. -/
@@ -537,9 +551,49 @@ def forkHead : FreeM P α → FreeM P (Option (HeadForkOut P α))
       FreeM.liftBind a fun b₂ => (next b₂).bind fun y₂ =>
         pure (some (⟨a, (b₁, y₁), (b₂, y₂)⟩ : HeadForkOut P α))
 
+/-- Fork after a prefix: run the prefix, then fork the first query of what is left. -/
+def forkAfter (pre : FreeM P (FreeM P α)) : FreeM P (Option (HeadForkOut P α)) :=
+  pre.bind forkHead
+
 /-- Fork a program at position `i`: run it until `i` answers are in, then fork the next query. -/
 def forkAtDepth (i : ℕ) (t : FreeM P α) : FreeM P (Option (HeadForkOut P α)) :=
-  (cutAt i t).bind forkHead
+  forkAfter (cutAt i t)
+
+/-! ### A cut by a rule on cursors
+
+`runUntil` and its equation are those of experiment 18, repeated here because spike files do not
+import each other. -/
+
+/-- Run a program to the first cursor at which `stop` holds, or to its end. -/
+def runUntil : (t : FreeM P α) → (Cursor t → Bool) → FreeM P (Cursor t)
+  | .pure x, _ => FreeM.pure (Cursor.root (FreeM.pure x))
+  | .liftBind a rest, stop =>
+    if stop (Cursor.root (FreeM.liftBind a rest)) then
+      FreeM.pure (Cursor.root (FreeM.liftBind a rest))
+    else
+      FreeM.liftBind a fun b =>
+        FreeM.map (Cursor.down b) (runUntil (rest b) fun c => stop (Cursor.down b c))
+
+/-- The prefix up to the stopping point, followed by what is left, is the program. -/
+theorem runUntil_bind_residual : (t : FreeM P α) → (stop : Cursor t → Bool) →
+    (runUntil t stop).bind (fun c => c.residual) = t
+  | .pure _, _ => rfl
+  | .liftBind a rest, stop => by
+    by_cases h : stop (Cursor.root (FreeM.liftBind a rest))
+    · rw [runUntil, ite_eq_left h]; rfl
+    · rw [runUntil, ite_eq_right h]
+      refine congrArg (FreeM.liftBind a) (funext fun b => ?_)
+      rw [FreeM.bind_map]
+      exact runUntil_bind_residual (rest b) _
+
+/-- The prefix of a program up to a rule, returning what is left. -/
+def restAfter (t : FreeM P α) (stop : Cursor t → Bool) : FreeM P (FreeM P α) :=
+  FreeM.map (fun c => c.residual) (runUntil t stop)
+
+theorem restAfter_bind_id (t : FreeM P α) (stop : Cursor t → Bool) :
+    (restAfter t stop).bind id = t := by
+  rw [restAfter, FreeM.bind_map]
+  exact runUntil_bind_residual t stop
 
 section ForkBound
 
@@ -581,27 +635,28 @@ theorem sq_headValue_le [∀ a, DiscreteMeasurableSpace (P.B a)]
         wpFold_le_one ν (next b) S hS
     · simp [headValue, hE]
 
-/-- **The fork at one cut position.** If a slot succeeds only on runs whose query at position
-`i` exists and is eligible, its squared success is at most the fork expectation there plus the
-largest point mass of an eligible query's answers times its success. -/
-theorem sq_wpFold_le_cutAt_add [∀ a, DiscreteMeasurableSpace (P.B a)]
-    [∀ a, IsSubprobabilityMeasure (ν a)] (E : P.A → Prop) [DecidablePred E] (t : FreeM P α)
-    (i : ℕ) (S : α → ℝ≥0∞) (hS : ∀ y, S y ≤ 1) (c : ℝ≥0∞) (hc : ∀ a, E a → ∀ b, ν a {b} ≤ c)
+/-- **The fork after one prefix.** If a slot succeeds only on runs on which what is left after
+the prefix starts with an eligible query, its squared success is at most the fork expectation
+there plus the largest point mass of an eligible query's answers times its success. -/
+theorem sq_wpFold_le_prefix_add [∀ a, DiscreteMeasurableSpace (P.B a)]
+    [∀ a, IsSubprobabilityMeasure (ν a)] (E : P.A → Prop) [DecidablePred E] {t : FreeM P α}
+    {pre : FreeM P (FreeM P α)} (hpre : pre.bind id = t) (S : α → ℝ≥0∞) (hS : ∀ y, S y ≤ 1)
+    (c : ℝ≥0∞) (hc : ∀ a, E a → ∀ b, ν a {b} ≤ c)
     (hslot : wpFold (OpSpec.lintegral ν) t S ≤
-      wpFold (OpSpec.lintegral ν) (cutAt i t) (headValue ν E S)) :
+      wpFold (OpSpec.lintegral ν) pre (headValue ν E S)) :
     wpFold (OpSpec.lintegral ν) t S ^ 2 ≤
-      wpFold (OpSpec.lintegral ν) (cutAt i t) (headForkValue ν S) +
+      wpFold (OpSpec.lintegral ν) pre (headForkValue ν S) +
         c * wpFold (OpSpec.lintegral ν) t S := by
   have heq : wpFold (OpSpec.lintegral ν) t S =
-      wpFold (OpSpec.lintegral ν) (cutAt i t) (headValue ν E S) :=
+      wpFold (OpSpec.lintegral ν) pre (headValue ν E S) :=
     le_antisymm hslot <|
       (wpFold_mono (OpSpec.lintegral_mono ν) _ (headValue_le ν E S)).trans
-        (wpFold_cutAt (OpSpec.lintegral ν) i t S).le
+        (wpFold_prefix (OpSpec.lintegral ν) hpre S).le
   rw [heq]
-  calc wpFold (OpSpec.lintegral ν) (cutAt i t) (headValue ν E S) ^ 2
-      ≤ wpFold (OpSpec.lintegral ν) (cutAt i t) (fun r => headValue ν E S r ^ 2) :=
+  calc wpFold (OpSpec.lintegral ν) pre (headValue ν E S) ^ 2
+      ≤ wpFold (OpSpec.lintegral ν) pre (fun r => headValue ν E S r ^ 2) :=
         sq_wpFold_le ν _ _
-    _ ≤ wpFold (OpSpec.lintegral ν) (cutAt i t)
+    _ ≤ wpFold (OpSpec.lintegral ν) pre
           (fun r => headForkValue ν S r + c * headValue ν E S r) :=
         wpFold_mono (OpSpec.lintegral_mono ν) _ (sq_headValue_le ν E S hS c hc)
     _ = _ := by rw [wpFold_lintegral_add, wpFold_lintegral_const_mul]
@@ -649,21 +704,49 @@ theorem wpFold_forkHead [∀ a, DecidableEq (P.B a)] [∀ a, DiscreteMeasurableS
     rw [wpFold_lintegral_const_mul, mul_comm]
     exact (lintegral_const_mul _ Measurable.of_discrete).symm
 
-theorem wpFold_forkAtDepth [∀ a, DecidableEq (P.B a)] [∀ a, DiscreteMeasurableSpace (P.B a)]
-    (i : ℕ) (t : FreeM P α) (S : α → ℝ≥0∞) :
-    wpFold (OpSpec.lintegral ν) (forkAtDepth i t) (headForkPost S) =
-      wpFold (OpSpec.lintegral ν) (cutAt i t) (headForkValue ν S) := by
-  rw [forkAtDepth, wpFold_bind']
+/-- **Two completions.** The fold of the fork after a prefix is the fold of the prefix of the
+fork expectation of what is left. -/
+theorem wpFold_forkAfter [∀ a, DecidableEq (P.B a)] [∀ a, DiscreteMeasurableSpace (P.B a)]
+    (pre : FreeM P (FreeM P α)) (S : α → ℝ≥0∞) :
+    wpFold (OpSpec.lintegral ν) (forkAfter pre) (headForkPost S) =
+      wpFold (OpSpec.lintegral ν) pre (headForkValue ν S) := by
+  rw [forkAfter, wpFold_bind']
   exact congrArg _ (funext (wpFold_forkHead ν S))
 
-/-- **The forking bound, for any answer measures.** A finite family of slots, slot `i`
-succeeding only on runs whose query at position `cut i` exists and is eligible. Then the square
-of the total success is at most the number of slots times the sum of the fork expectations plus
-the largest point mass of an eligible query's answers times the total success.
+/-- **The forking bound, for any answer measures and any cuts.** A finite family of slots and
+a prefix of the program for each, slot `i` succeeding only on runs on which what is left after
+`pre i` starts with an eligible query. Then the square of the total success is at most the
+number of slots times the sum of the fork expectations plus the largest point mass of an
+eligible query's answers times the total success.
 
 With `q` slots, uniform answers on `h` points and `acc` the total success, this is
 `acc² ≤ q · (frk + acc / h)`. -/
 theorem forking_bound [∀ a, DecidableEq (P.B a)] [∀ a, DiscreteMeasurableSpace (P.B a)]
+    [∀ a, IsSubprobabilityMeasure (ν a)] (E : P.A → Prop) [DecidablePred E] {ι : Type*}
+    (s : Finset ι) (t : FreeM P α) (pre : ι → FreeM P (FreeM P α))
+    (hpre : ∀ i, (pre i).bind id = t) (S : ι → α → ℝ≥0∞) (hS : ∀ i y, S i y ≤ 1)
+    (c : ℝ≥0∞) (hc : ∀ a, E a → ∀ b, ν a {b} ≤ c)
+    (hslot : ∀ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i) ≤
+      wpFold (OpSpec.lintegral ν) (pre i) (headValue ν E (S i))) :
+    (∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) ^ 2 ≤
+      s.card * (∑ i ∈ s, wpFold (OpSpec.lintegral ν) (forkAfter (pre i)) (headForkPost (S i)) +
+        c * ∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) := by
+  have key : ∀ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i) ^ 2 ≤
+      wpFold (OpSpec.lintegral ν) (forkAfter (pre i)) (headForkPost (S i)) +
+        c * wpFold (OpSpec.lintegral ν) t (S i) := fun i hi => by
+    rw [wpFold_forkAfter]
+    exact sq_wpFold_le_prefix_add ν E (hpre i) (S i) (hS i) c hc (hslot i hi)
+  calc (∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) ^ 2
+      ≤ s.card * ∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i) ^ 2 :=
+        sq_sum_le_card_mul_sum_sq_ennreal s _
+    _ ≤ s.card * ∑ i ∈ s,
+          (wpFold (OpSpec.lintegral ν) (forkAfter (pre i)) (headForkPost (S i)) +
+            c * wpFold (OpSpec.lintegral ν) t (S i)) :=
+        mul_le_mul' le_rfl (Finset.sum_le_sum key)
+    _ = _ := by rw [Finset.sum_add_distrib, Finset.mul_sum]
+
+/-- The bound with each slot cut after a number of answers. -/
+theorem forking_bound_depth [∀ a, DecidableEq (P.B a)] [∀ a, DiscreteMeasurableSpace (P.B a)]
     [∀ a, IsSubprobabilityMeasure (ν a)] (E : P.A → Prop) [DecidablePred E] {ι : Type*}
     (s : Finset ι) (cut : ι → ℕ) (t : FreeM P α) (S : ι → α → ℝ≥0∞) (hS : ∀ i y, S i y ≤ 1)
     (c : ℝ≥0∞) (hc : ∀ a, E a → ∀ b, ν a {b} ≤ c)
@@ -671,20 +754,24 @@ theorem forking_bound [∀ a, DecidableEq (P.B a)] [∀ a, DiscreteMeasurableSpa
       wpFold (OpSpec.lintegral ν) (cutAt (cut i) t) (headValue ν E (S i))) :
     (∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) ^ 2 ≤
       s.card * (∑ i ∈ s, wpFold (OpSpec.lintegral ν) (forkAtDepth (cut i) t) (headForkPost (S i)) +
-        c * ∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) := by
-  have key : ∀ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i) ^ 2 ≤
-      wpFold (OpSpec.lintegral ν) (forkAtDepth (cut i) t) (headForkPost (S i)) +
-        c * wpFold (OpSpec.lintegral ν) t (S i) := fun i hi => by
-    rw [wpFold_forkAtDepth]
-    exact sq_wpFold_le_cutAt_add ν E t (cut i) (S i) (hS i) c hc (hslot i hi)
-  calc (∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) ^ 2
-      ≤ s.card * ∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i) ^ 2 :=
-        sq_sum_le_card_mul_sum_sq_ennreal s _
-    _ ≤ s.card * ∑ i ∈ s,
-          (wpFold (OpSpec.lintegral ν) (forkAtDepth (cut i) t) (headForkPost (S i)) +
-            c * wpFold (OpSpec.lintegral ν) t (S i)) :=
-        mul_le_mul' le_rfl (Finset.sum_le_sum key)
-    _ = _ := by rw [Finset.sum_add_distrib, Finset.mul_sum]
+        c * ∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) :=
+  forking_bound ν E s t (fun i => cutAt (cut i) t) (fun i => cutAt_bind_id (cut i) t) S hS c hc
+    hslot
+
+/-- The bound with each slot cut by a rule on cursors: slot `i` forks the first query after the
+first cursor at which `stop i` holds. -/
+theorem forking_bound_rules [∀ a, DecidableEq (P.B a)] [∀ a, DiscreteMeasurableSpace (P.B a)]
+    [∀ a, IsSubprobabilityMeasure (ν a)] (E : P.A → Prop) [DecidablePred E] {ι : Type*}
+    (s : Finset ι) (t : FreeM P α) (stop : ι → Cursor t → Bool) (S : ι → α → ℝ≥0∞)
+    (hS : ∀ i y, S i y ≤ 1) (c : ℝ≥0∞) (hc : ∀ a, E a → ∀ b, ν a {b} ≤ c)
+    (hslot : ∀ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i) ≤
+      wpFold (OpSpec.lintegral ν) (restAfter t (stop i)) (headValue ν E (S i))) :
+    (∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) ^ 2 ≤
+      s.card * (∑ i ∈ s,
+        wpFold (OpSpec.lintegral ν) (forkAfter (restAfter t (stop i))) (headForkPost (S i)) +
+        c * ∑ i ∈ s, wpFold (OpSpec.lintegral ν) t (S i)) :=
+  forking_bound ν E s t (fun i => restAfter t (stop i)) (fun i => restAfter_bind_id t (stop i)) S
+    hS c hc hslot
 
 /-- Over discrete answers the fold of a finite sum of postconditions is the sum of the folds, so
 the total success above is the success of the sum of the slots. -/
@@ -718,5 +805,6 @@ end ForkBound
 #print axioms sq_wpFold_bind_le_forkAt
 #print axioms sq_wpFold_le_forkAtQuery_add
 #print axioms forking_bound
+#print axioms forking_bound_rules
 
 end Spike
