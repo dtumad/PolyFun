@@ -218,7 +218,7 @@ Mathlib's theorems and tactics, and the lens-level statements otherwise.
 | Study the categorical structure | [Monoidal structures](../../PolyFun/PFunctor/Category/Monoidal.lean), [coherence](../../PolyFun/PFunctor/Lens/Coherence.lean), [Tensor internal hom](../../PolyFun/PFunctor/InternalHom.lean), [cartesian exponential](../../PolyFun/PFunctor/CartesianClosed.lean), [mathematical background](../reference/mathematical-background.md) |
 | Relate free and cofree constructions | [Pattern runs on matter](../reference/pattern-runs-on-matter.md) |
 | Present an inductive program type as a free monad | [signature derivation](../../PolyFun/PFunctor/Free/DeriveSig.lean), [codes and relational lifts](../../PolyFun/PFunctor/Free/Code.lean), [relations between codes](../../PolyFun/PFunctor/Free/CodeRel.lean), [cost over codes](../../PolyFun/PFunctor/Free/WP/Cost.lean), [free monads modulo equations](../../PolyFun/PFunctor/Free/Quotient.lean) |
-| Take one value out of a layer, or differentiate an interface | [derivatives and one-hole contexts](../../PolyFun/PFunctor/Derivative.lean) |
+| Take one value out of a layer, or differentiate an interface | [derivatives and one-hole contexts](../../PolyFun/PFunctor/Derivative.lean), [marks on directions](../../PolyFun/PFunctor/Display/Marks.lean), [selected trees](../../PolyFun/PFunctor/Display/Selected.lean) |
 | Work with Σ, Π and pullback along maps | [slices and the distributive law](../../PolyFun/PFunctor/Slice.lean), [natural models](../../PolyFun/PFunctor/NaturalModel.lean) |
 
 ### Signatures of program types
@@ -410,8 +410,8 @@ It forgets the hole on positions, and it is cartesian. Its action on objects is 
 
 The rules of calculus are equivalences `≃ₚ` in `PFunctor.Equiv`: `derivativeSumEquiv`,
 `derivativeProdEquiv`, `derivativeCEquiv`, `derivativeYEquiv`, `derivativeMonomialFinEquiv` and
-`derivativeCompEquiv`. Only the chain rule takes decidable equality of directions, and only of
-the outer polynomial functor. Its forward maps form the lens `Lens.derivativeComp`, which is an
+`derivativeCompEquiv`. `derivativeCongr` takes the derivative of an equivalence. Only the chain
+rule takes decidable equality of directions, and only of the outer polynomial functor. Its forward maps form the lens `Lens.derivativeComp`, which is an
 isomorphism with no hypothesis (`Lens.derivativeComp_toFunA_bijective` and its `IsCartesian`
 instance).
 
@@ -447,6 +447,48 @@ the `apply` lemmas, `Context.toContext_toSpine` and `Cursor.Spine.cast_rfl`.
 
 `Cursor.plug` is another operation. It extends a path of the residual to a path of the
 program.
+
+### Marks on directions
+
+A display `S` over `P` marks directions. A displayed position `c : S.position a` is a
+configuration of marks at `a`, and `S.direction a c b` is the type of the marks on the direction
+`b`. `Display.total S` is the polynomial of the marks. `Display.unmarked S` is the polynomial of
+the directions without a mark, over the same positions. It takes no decidability hypothesis.
+
+The derivative is the case of one mark: `Display.unmarkedSingleEquiv` is an equivalence from
+`unmarked (single P)` to `derivative P` that is the identity on positions. A layer with one mark
+is the value at the mark together with a one-hole context (`Display.markedObjSingleEquiv`, on
+`Display.MarkedObj`). `Display.andThen S T` marks with `S` and then marks the unmarked
+directions with `T`, and its unmarked half is that of `T` (`Display.unmarkedAndThenEquiv`). Two
+ordered marks therefore leave the second derivative (`Display.unmarkedTwoOrderedEquiv`).
+
+`Display.ofMarks config marked` is the display of a predicate on directions for each
+configuration, and `Display.ofPredicates` is an instance (`Display.ofPredicates_eq_ofMarks`).
+The named displays are `single`, `atMostOne`, `all`, `subsetsOfCard k` and `sample`. In
+`sample P` a configuration is a finite list of directions and each index is a mark, so a
+direction that occurs twice carries two marks.
+
+### Selected trees
+
+Evaluating a display `S` down a program `t` gives a family of runs of `t`: a configuration at
+each node that is reached, and a subtree below each mark. This is the selected tree
+`Display.Selected S F t`, with a value of `F x` at each leaf that returns `x`. It is an
+abbreviation of `FreeM.Displayed (S.toDisplayedAlgebra F) t`. Each leaf follows a path of the
+program (`Selected.Leaf.path`) and holds a value over the output of that path
+(`Selected.Leaf.value`).
+
+The forms of position in a program are selected trees. One mark at every node is a path
+(`Selected.pathEquiv`), at most one mark is a cursor (`Selected.cursorEquiv`), and every
+direction marked is a value for every path (`Selected.allEquiv`). Other displays give trees of
+runs: `subsetsOfCard k` branches over `k a` answers at each call of `a`.
+
+Two programs in sequence put the selected trees of the second at the leaves of the first.
+`Selected.bindEquiv` states this for `t.bind g`, and its inverse is `Display.bind`. A leaf of
+the result is a leaf over `t` together with a leaf of the tree it holds (`Selected.Leaf.bindEquiv`).
+`Selected.appendEquiv` states the same for `FreeM.append s₁ s₂`, whose second program reads the
+path of the first: the family over the paths of `s₁` is a family over the outputs of
+`FreeM.withPath s₁`. The game reading of a display, which says when a selected tree with
+accepting leaves exists, is in the [program logic guide](program-logic.md).
 
 ## Comonadic structure and pairing
 
