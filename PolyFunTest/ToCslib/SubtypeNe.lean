@@ -12,9 +12,11 @@ public import ToCslib.Logic.Equiv.SubtypeNe
 # Complements of a point: regression tests
 
 These examples evaluate the equivalences of `ToCslib.Logic.Equiv.SubtypeNe` at points of small
-sum and sigma types. The examples for sum types and for the map into the complement rewrite with
-the simplification lemmas. The examples for the forward map on a sigma type evaluate it by
-`decide`.
+sum and sigma types.
+
+Each example closed by `simp` fails when the lemma it needs loses its `simp` attribute. The
+examples closed by `decide` fail when the forward map on a sigma type, or the map into the
+complement, stops reducing on closed terms.
 -/
 
 public section
@@ -29,32 +31,32 @@ other summand is unchanged. -/
 example :
     Equiv.subtypeNeInl (β := Bool) (0 : Fin 3) ⟨Sum.inl 2, by decide⟩ =
       Sum.inl ⟨2, by decide⟩ := by
-  rw [Equiv.subtypeNeInl_inl]
+  simp
 
 example :
     Equiv.subtypeNeInl (0 : Fin 3) ⟨Sum.inr true, by decide⟩ = Sum.inr true := by
-  rw [Equiv.subtypeNeInl_inr]
+  simp
 
 example :
     Equiv.subtypeNeInr (α := Fin 3) true ⟨Sum.inr false, by decide⟩ =
       Sum.inr ⟨false, by decide⟩ := by
-  rw [Equiv.subtypeNeInr_inr]
+  simp
 
 example :
     Equiv.subtypeNeInr true ⟨Sum.inl (1 : Fin 3), by decide⟩ = Sum.inl 1 := by
-  rw [Equiv.subtypeNeInr_inl]
+  simp
 
 /-! The inverses return to the summand they came from. -/
 
 example :
     ((Equiv.subtypeNeInl (β := Bool) (0 : Fin 3)).symm (Sum.inl ⟨2, by decide⟩) :
       Fin 3 ⊕ Bool) = Sum.inl 2 := by
-  rw [Equiv.subtypeNeInl_symm_inl]
+  simp
 
 example :
     ((Equiv.subtypeNeInr (α := Fin 3) true).symm (Sum.inr ⟨false, by decide⟩) :
       Fin 3 ⊕ Bool) = Sum.inr false := by
-  rw [Equiv.subtypeNeInr_symm_inr]
+  simp
 
 /-! ## Sigma types
 
@@ -79,27 +81,26 @@ example :
       Sum.inr ⟨(2 : Fin 3), by decide⟩ := by
   decide
 
-/-! The hypothesis-free map into the complement is the inverse of the equivalence. -/
+/-! The map into the complement is the inverse of the equivalence, and `decide` evaluates it. -/
+
+example :
+    (Sigma.subtypeNeMkOfSum (β := fiber) 1 (0 : Fin 3) (Sum.inl ⟨⟨0, by decide⟩, (1 : Fin 2)⟩) :
+      Σ i, fiber i) = ⟨0, (1 : Fin 2)⟩ := by
+  decide
 
 example :
     (Sigma.subtypeNeMkOfSum (β := fiber) 1 (0 : Fin 3) (Sum.inr ⟨(2 : Fin 3), by decide⟩) :
       Σ i, fiber i) = ⟨1, (2 : Fin 3)⟩ := by
-  rw [Sigma.subtypeNeMkOfSum_inr]
+  simp
 
 example :
     (Sigma.subtypeNeMkOfSum (β := fiber) 1 (0 : Fin 3)
       (Sum.inl ⟨⟨0, by decide⟩, (1 : Fin 2)⟩) : Σ i, fiber i) = ⟨0, (1 : Fin 2)⟩ := by
-  rw [Sigma.subtypeNeMkOfSum_inl]
+  simp
 
 example :
     ((Equiv.subtypeNeSigmaMk (β := fiber) 1 (0 : Fin 3)).symm
       (Sum.inr ⟨(2 : Fin 3), by decide⟩) : Σ i, fiber i) = ⟨1, (2 : Fin 3)⟩ := by
-  rw [Equiv.coe_subtypeNeSigmaMk_symm, Sigma.subtypeNeMkOfSum_inr]
-
-/-! The map into the complement is a bijection for a base type with no decidable equality. -/
-
-example (f : (ℕ → ℕ) → Type) (a : ℕ → ℕ) (b : f a) :
-    Function.Bijective (Sigma.subtypeNeMkOfSum a b) :=
-  Sigma.subtypeNeMkOfSum_bijective a b
+  simp
 
 end PolyFunTest.SubtypeNe

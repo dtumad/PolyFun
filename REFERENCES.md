@@ -85,6 +85,7 @@ an adjunction; PolyFun formalizes `LawfulMonad (FreeM P)` and
 `LawfulComonad (CofreeC F)` separately.)
 
 Used in: `PolyFun/PFunctor/Trace.lean`, `PolyFun/PFunctor/Free/Path.lean`,
+`PolyFun/PFunctor/Derivative.lean`,
 the lens category and its structure (`PolyFun/PFunctor/Category.lean`,
 `PolyFun/PFunctor/Lens/Yoneda.lean`, `PolyFun/PFunctor/Lens/Universal.lean`,
 `PolyFun/PFunctor/Lens/Coherence.lean`, `PolyFun/PFunctor/Category/Monoidal.lean`, `PolyFun/PFunctor/Lens/MonoEpi.lean`,
