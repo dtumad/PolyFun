@@ -336,6 +336,7 @@ public import PolyFun.PFunctor.Comonoid
 public import PolyFun.PFunctor.Comonoid.Category
 public import PolyFun.PFunctor.Comonoid.StateTensor
 public import PolyFun.PFunctor.Comonoid.Tensor
+public import PolyFun.PFunctor.Derivative
 public import PolyFun.PFunctor.Display
 public import PolyFun.PFunctor.Display.Basic
 public import PolyFun.PFunctor.Display.Category
@@ -395,6 +396,7 @@ public import PolyFun.PFunctor.Equiv.Special
 public import PolyFun.PFunctor.Free.Basic
 public import PolyFun.PFunctor.Free.Code
 public import PolyFun.PFunctor.Free.CodeRel
+public import PolyFun.PFunctor.Free.Context
 public import PolyFun.PFunctor.Free.Cost
 public import PolyFun.PFunctor.Free.Cost.Count
 public import PolyFun.PFunctor.Free.Cost.Demonic
