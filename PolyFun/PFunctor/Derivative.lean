@@ -279,7 +279,7 @@ end Lens
 namespace Equiv
 
 /-- The derivatives of equivalent polynomial functors are equivalent. -/
-def derivativeCongr {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q) :
+@[expose] def derivativeCongr {P : PFunctor.{uA₁, uB₁}} {Q : PFunctor.{uA₂, uB₂}} (e : P ≃ₚ Q) :
     derivative P ≃ₚ derivative Q where
   equivA := _root_.Equiv.sigmaCongr e.equivA e.equivB
   equivB i := (e.equivB i.1).subtypeEquiv fun _ => (e.equivB i.1).injective.ne_iff.symm
