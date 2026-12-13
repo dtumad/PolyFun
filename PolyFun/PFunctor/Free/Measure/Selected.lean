@@ -208,6 +208,12 @@ theorem slack_liftBind (obs : P.A → ℝ≥0∞) (a : P.A) (r : P.B a → FreeM
     slack obs (FreeM.liftBind a r) = (1 - obs a) * ⨅ b, slack obs (r b) :=
   rfl
 
+/-- The slack of a program does not depend on its outputs. -/
+@[simp]
+theorem slack_map {β : Type v} (obs : P.A → ℝ≥0∞) (f : α → β) (t : FreeM P α) :
+    slack obs (f <$> t) = slack obs t :=
+  wpFold_map _ f t _
+
 /-- A request whose continuations all have the same slack multiplies it by its factor. -/
 theorem slack_liftBind_of_forall_eq [∀ a, Nonempty (P.B a)] (obs : P.A → ℝ≥0∞) (a : P.A)
     {r : P.B a → FreeM P α} {c : ℝ≥0∞} (h : ∀ b, slack obs (r b) = c) :

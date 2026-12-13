@@ -48,6 +48,11 @@ example {P : PFunctor.{uA, uB}} [∀ a, Nonempty (P.B a)] (obs : P.A → ℝ≥0
   | cons a as ih =>
     rw [askAll, slack_liftBind_of_forall_eq obs a fun _ => ih, List.map_cons, List.prod_cons]
 
+-- The slack ignores the outputs.
+example {P : PFunctor.{uA, uB}} (obs : P.A → ℝ≥0∞) (as : List P.A) :
+    slack obs ((fun _ => as.length) <$> askAll (P := P) as) = slack obs (askAll (P := P) as) :=
+  slack_map obs _ _
+
 /-! ## One mark -/
 
 -- A postcondition of positive probability holds on some path.
