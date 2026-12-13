@@ -38,6 +38,11 @@ handler that may decline a call, with its own state and target interface, see
   holds, or to its end.
 * `PFunctor.FreeM.Path.cut`: where a complete path stops under a rule, with the rest of the path.
 * `PFunctor.FreeM.Path.Pointed.rerun`: run what is left after a pointed path once more.
+* `PFunctor.FreeM.forkUntil`: run to the stopping point, then run what is left twice.
+* `PFunctor.FreeM.forkBy`: run to the end, choose a rule from the output, and run what is left
+  after its stopping point once more.
+* `PFunctor.FreeM.Path.Forked.Diverges`: the two paths of a fork take different answers where
+  they part.
 * `PFunctor.FreeM.head?`: the first operation of a program.
 * `PFunctor.FreeM.Cursor.atCall`: the rule that stops before call `n` of one operation.
 
@@ -50,7 +55,9 @@ handler that may decline a call, with its own state and target interface, see
 * `PFunctor.FreeM.withPath_eq_takeUntil_bind`: a complete run is a run to the stopping point, a run
   of what is left, and the plug.
 * `PFunctor.FreeM.withPath_bind_rerun_cut`: running, cutting the path and running the rest again
-  runs the prefix once and what is left twice.
+  is `forkUntil`: the prefix is run once and what is left twice.
+* `PFunctor.FreeM.Path.head?_residual_cut_atCall_ne_none_iff`: a path stops before call `n` of an
+  operation exactly when it holds more than `n` calls of it.
 -/
 
 @[expose] public section
@@ -103,6 +110,36 @@ def snd {program : FreeM P α} (forked : Forked program) : Path program :=
   forked.1.plug forked.2.2
 
 end Forked
+
+/-- Two paths of one program take different first answers. Two paths of a finished program do
+not. -/
+def HeadNe : (program : FreeM P α) → Path program → Path program → Prop
+  | .pure _, _, _ => False
+  | .liftBind _ _, ⟨first, _⟩, ⟨second, _⟩ => first ≠ second
+
+@[simp]
+theorem headNe_pure (x : α) (first second : Path (pure x : FreeM P α)) :
+    HeadNe (pure x) first second ↔ False :=
+  Iff.rfl
+
+theorem headNe_liftBind (a : P.A) (next : P.B a → FreeM P α)
+    (first second : Path (FreeM.liftBind a next)) :
+    HeadNe (FreeM.liftBind a next) first second ↔ first.1 ≠ second.1 :=
+  Iff.rfl
+
+instance HeadNe.decidable [∀ a, DecidableEq (P.B a)] :
+    (program : FreeM P α) → (first second : Path program) →
+      Decidable (HeadNe program first second)
+  | .pure _, _, _ => isFalse id
+  | .liftBind _ _, ⟨first, _⟩, ⟨second, _⟩ => inferInstanceAs (Decidable (first ≠ second))
+
+/-- The two paths of a fork take different answers where they part. -/
+def Forked.Diverges {program : FreeM P α} (forked : Forked program) : Prop :=
+  HeadNe forked.1.residual forked.2.1 forked.2.2
+
+instance Forked.decidableDiverges [∀ a, DecidableEq (P.B a)] {program : FreeM P α}
+    (forked : Forked program) : Decidable forked.Diverges :=
+  HeadNe.decidable _ _ _
 
 end Path
 
@@ -242,14 +279,30 @@ theorem withPath_eq_takeUntil_bind (program : FreeM P α) (stop : Cursor program
     _ = _ := (withPath_bind_cut program stop fun pointed => FreeM.pure pointed.toPath).trans
       (congrArg (FreeM.bind _) (funext fun cursor => FreeM.bind_pure_comp cursor.plug _))
 
+/-- Run a program to the stopping point, then run what is left twice, each run with its own
+answers. -/
+def forkUntil (program : FreeM P α) (stop : Cursor program → Bool) :
+    FreeM P (Path.Forked program) :=
+  (takeUntil program stop).bind fun cursor =>
+    (withPath cursor.residual).bind fun first =>
+      FreeM.map (fun second => (⟨cursor, first, second⟩ : Path.Forked program))
+        (withPath cursor.residual)
+
 /-- Run, cut the path, and run the rest again: the prefix is run once and what is left twice. -/
 theorem withPath_bind_rerun_cut (program : FreeM P α) (stop : Cursor program → Bool) :
     (withPath program).bind (fun path => (Path.cut program stop path).rerun) =
-      (takeUntil program stop).bind fun cursor =>
-        (withPath cursor.residual).bind fun first =>
-          FreeM.map (fun second => (⟨cursor, first, second⟩ : Path.Forked program))
-            (withPath cursor.residual) :=
+      forkUntil program stop :=
   withPath_bind_cut program stop Path.Pointed.rerun
+
+/-- Run a program, choose a rule from its output, cut the path at that rule and run what is left
+once more. With no rule chosen there is no second run. -/
+def forkBy {ι : Type w} (program : FreeM P α) (choose : α → Option ι)
+    (stop : ι → Cursor program → Bool) : FreeM P (Option (ι × Path.Forked program)) :=
+  (withPath program).bind fun path =>
+    match choose (output program path) with
+    | none => FreeM.pure none
+    | some i =>
+      FreeM.map (fun forked => some (i, forked)) (Path.cut program (stop i) path).rerun
 
 /-! ## The rule that stops before a call of one operation -/
 
@@ -313,6 +366,39 @@ theorem atCall_down_of_ne {a target : P.A} (h : a ≠ target) {next : P.B a → 
     decide (head? cursor.residual = some target ∧ TraceList.occurrences target cursor.trace = n)
   rw [TraceList.occurrences_cons_of_ne h]
 
+/-- At a cursor where `atCall target n` holds, the residual program starts with `target`. -/
+theorem head?_residual_of_atCall {target : P.A} {n : ℕ} {program : FreeM P α}
+    {cursor : Cursor program} (h : atCall target n cursor = true) :
+    head? cursor.residual = some target :=
+  (of_decide_eq_true h).1
+
 end Cursor
+
+/-- A path stops before call `n` of `target` exactly when it holds more than `n` calls of
+`target`. A path with fewer calls runs to its end. -/
+theorem Path.head?_residual_cut_atCall_ne_none_iff [DecidableEq P.A] (target : P.A) :
+    (n : ℕ) → (program : FreeM P α) → (path : Path program) →
+      (head? (Path.cut program (Cursor.atCall target n) path).1.residual ≠ none ↔
+        n < TraceList.occurrences target (Path.trace program path))
+  | n, .pure x, _ => by
+    simp [Path.cut, TraceList.occurrences_one]
+  | n, .liftBind a next, ⟨answer, path⟩ => by
+    by_cases h : a = target
+    · subst h
+      rw [Path.trace_liftBind, TraceList.occurrences_cons_self]
+      cases n with
+      | zero =>
+        rw [Path.cut_of_stop (Cursor.atCall_root_self a next)]
+        exact ⟨fun _ => Nat.succ_pos _, fun _ => Option.some_ne_none a⟩
+      | succ n =>
+        rw [Path.cut_of_not_stop (Cursor.atCall_root_self_succ a next n),
+          show (fun c => Cursor.atCall a (n + 1) (Cursor.down answer c)) = Cursor.atCall a n from
+            funext fun c => Cursor.atCall_down_self a n answer c, Nat.succ_lt_succ_iff]
+        exact Path.head?_residual_cut_atCall_ne_none_iff a n (next answer) path
+    · rw [Path.trace_liftBind, TraceList.occurrences_cons_of_ne h,
+        Path.cut_of_not_stop (Cursor.atCall_root_of_ne h next n),
+        show (fun c => Cursor.atCall target n (Cursor.down answer c)) = Cursor.atCall target n from
+          funext fun c => Cursor.atCall_down_of_ne h n answer c]
+      exact Path.head?_residual_cut_atCall_ne_none_iff target n (next answer) path
 
 end PFunctor.FreeM
