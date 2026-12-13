@@ -432,6 +432,7 @@ public import PolyFun.PFunctor.Free.Measure.Expectation
 public import PolyFun.PFunctor.Free.Measure.ExpectedCharge
 public import PolyFun.PFunctor.Free.Measure.FiniteKernel
 public import PolyFun.PFunctor.Free.Measure.FiniteKernel.Attr
+public import PolyFun.PFunctor.Free.Measure.Fork
 public import PolyFun.PFunctor.Free.Measure.Kernel
 public import PolyFun.PFunctor.Free.Measure.Kernel.Handler
 public import PolyFun.PFunctor.Free.Measure.Kernel.Transport
@@ -466,6 +467,7 @@ public import PolyFun.PFunctor.Free.WP.Context
 public import PolyFun.PFunctor.Free.WP.Cost
 public import PolyFun.PFunctor.Free.WP.Selected
 public import PolyFun.PFunctor.Free.WP.StatefulFrame
+public import PolyFun.PFunctor.Free.WP.Stopping
 public import PolyFun.PFunctor.Free.WP.Upstream
 public import PolyFun.PFunctor.Handler
 public import PolyFun.PFunctor.Handler.CacheMeter
