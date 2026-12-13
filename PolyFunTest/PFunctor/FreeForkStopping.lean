@@ -119,6 +119,24 @@ example :
         (Option.map fun r => (r.1, view r.2)) = some none := by
   decide +kernel
 
+/-- The fork with first run `true`, `1`, `true` and any second answer to call `1` of `target` is a
+possible output of the fork at the chosen rule: its first output chooses call `1`, and its first
+path is cut before that call. -/
+example (second : Bool) :
+    some ((1 : Fin 2), (⟨beforeSecond, (⟨true, ⟨⟩⟩ : Path (secondTarget true)),
+        (⟨second, ⟨⟩⟩ : Path (secondTarget true))⟩ : Path.Forked twoTargets)) ∈
+      MonadAttach.support (forkBy twoTargets choose stop) :=
+  (some_mem_support_forkBy_iff twoTargets choose stop 1 _).2
+    ⟨by cases second <;> decide +kernel, rfl⟩
+
+/-- A fork whose first output chooses no rule is not a possible output. -/
+example (second : Bool) :
+    some ((1 : Fin 2), (⟨beforeSecond, (⟨false, ⟨⟩⟩ : Path (secondTarget true)),
+        (⟨second, ⟨⟩⟩ : Path (secondTarget true))⟩ : Path.Forked twoTargets)) ∉
+      MonadAttach.support (forkBy twoTargets choose stop) :=
+  fun h => absurd ((some_mem_support_forkBy_iff twoTargets choose stop 1 _).1 h).1
+    (by cases second <;> decide +kernel)
+
 /-! ## The bound on the integral -/
 
 /-- Every path of the fixture stops before call `1` of `target`, so it holds two calls of it. -/

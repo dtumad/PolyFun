@@ -32,6 +32,8 @@ are ordered at such cursors have ordered folds.
   folds.
 * `PFunctor.FreeM.wpFold_forkUntil`, `PFunctor.FreeM.wpFold_forkBy`: the folds of the two fork
   programs.
+* `PFunctor.FreeM.some_mem_support_forkBy_iff`: the possible outputs of the fork at a rule chosen
+  from the output.
 -/
 
 public section
@@ -122,5 +124,39 @@ theorem wpFold_forkBy {ι : Type w'} (Φ : OpSpec P l) (program : FreeM P α)
   cases choose (output program path) with
   | none => rfl
   | some i => exact wpFold_map' Φ _ _ post
+
+/-! ## Possible outputs of a fork -/
+
+/-- The possible outputs of the fork at a rule chosen from the output. The first path chooses the
+rule, and the fork shares the prefix at which that path is cut. -/
+theorem some_mem_support_forkBy_iff {ι : Type w} (program : FreeM P α) (choose : α → Option ι)
+    (stop : ι → Cursor program → Bool) (i : ι) (forked : Path.Forked program) :
+    some (i, forked) ∈ MonadAttach.support (forkBy program choose stop) ↔
+      choose (output program forked.fst) = some i ∧
+        Path.cut program (stop i) forked.fst = ⟨forked.1, forked.2.1⟩ := by
+  rw [forkBy, support_bind]
+  simp only [support_withPath, Set.mem_univ, Set.iUnion_true, Set.mem_iUnion]
+  constructor
+  · rintro ⟨path, hpath⟩
+    cases hc : choose (output program path) with
+    | none =>
+      simp only [hc] at hpath
+      cases hpath
+    | some j =>
+      simp only [hc, support_map, Path.Pointed.rerun, Set.mem_image, support_withPath,
+        Set.mem_univ, true_and, exists_exists_eq_and] at hpath
+      obtain ⟨second, hEq⟩ := hpath
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hEq)
+      have hfst : Path.Forked.fst (⟨(Path.cut program (stop j) path).1,
+          (Path.cut program (stop j) path).2, second⟩ : Path.Forked program) = path :=
+        Path.toPath_cut program (stop j) path
+      rw [hfst]
+      exact ⟨hc, rfl⟩
+  · rintro ⟨hc, hcut⟩
+    refine ⟨forked.fst, ?_⟩
+    simp only [hc, support_map, Path.Pointed.rerun, Set.mem_image, support_withPath,
+      Set.mem_univ, true_and, exists_exists_eq_and]
+    rw [hcut]
+    exact ⟨forked.2.2, rfl⟩
 
 end PFunctor.FreeM

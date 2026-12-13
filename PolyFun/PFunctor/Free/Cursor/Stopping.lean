@@ -56,6 +56,10 @@ handler that may decline a call, with its own state and target interface, see
   of what is left, and the plug.
 * `PFunctor.FreeM.withPath_bind_rerun_cut`: running, cutting the path and running the rest again
   is `forkUntil`: the prefix is run once and what is left twice.
+* `PFunctor.FreeM.Path.stop_cut_or_head?_residual_cut`: a path is cut where the rule holds, or it
+  runs to its end.
+* `PFunctor.FreeM.Path.Forked.exists_trace_eq_of_diverges`: the traces of a diverging fork share
+  the trace of the prefix and continue with two different answers to one request.
 * `PFunctor.FreeM.Path.head?_residual_cut_atCall_ne_none_iff`: a path stops before call `n` of an
   operation exactly when it holds more than `n` calls of it.
 -/
@@ -319,6 +323,40 @@ theorem head?_liftBind (a : P.A) (next : P.B a → FreeM P α) :
     head? (FreeM.liftBind a next) = some a :=
   rfl
 
+/-- A path is cut where the rule holds, or it runs to its end. -/
+theorem Path.stop_cut_or_head?_residual_cut :
+    (program : FreeM P α) → (stop : Cursor program → Bool) → (path : Path program) →
+      stop (Path.cut program stop path).1 = true ∨
+        head? (Path.cut program stop path).1.residual = none
+  | .pure _, _, _ => Or.inr rfl
+  | .liftBind a next, stop, ⟨answer, path⟩ => by
+    cases h : stop (Cursor.root (FreeM.liftBind a next))
+    · rw [Path.cut_of_not_stop h]
+      exact Path.stop_cut_or_head?_residual_cut (next answer)
+        (fun c => stop (Cursor.down answer c)) path
+    · rw [Path.cut_of_stop h]
+      exact Or.inl h
+
+/-- The traces of the two paths of a diverging fork: the trace of the shared prefix, then two
+different answers to one request. -/
+theorem Path.Forked.exists_trace_eq_of_diverges {program : FreeM P α}
+    (forked : Path.Forked program) (h : forked.Diverges) :
+    ∃ (a : P.A) (first second : P.B a) (rest₁ rest₂ : TraceList P),
+      head? forked.1.residual = some a ∧ first ≠ second ∧
+      Path.trace program forked.fst =
+        forked.1.trace * (FreeMonoid.of (α := P.Idx) ⟨a, first⟩ * rest₁) ∧
+      Path.trace program forked.snd =
+        forked.1.trace * (FreeMonoid.of (α := P.Idx) ⟨a, second⟩ * rest₂) := by
+  obtain ⟨⟨residual, spine⟩, first, second⟩ := forked
+  match residual, spine, first, second, h with
+  | .pure _, _, _, _, h => exact h.elim
+  | .liftBind a next, spine, ⟨v₁, q₁⟩, ⟨v₂, q₂⟩, h =>
+    exact ⟨a, v₁, v₂, Path.trace (next v₁) q₁, Path.trace (next v₂) q₂, rfl, h,
+      Cursor.trace_plug ⟨FreeM.liftBind a next, spine⟩
+        (⟨v₁, q₁⟩ : Path (FreeM.liftBind a next)),
+      Cursor.trace_plug ⟨FreeM.liftBind a next, spine⟩
+        (⟨v₂, q₂⟩ : Path (FreeM.liftBind a next))⟩
+
 namespace Cursor
 
 variable [DecidableEq P.A]
@@ -371,6 +409,12 @@ theorem head?_residual_of_atCall {target : P.A} {n : ℕ} {program : FreeM P α}
     {cursor : Cursor program} (h : atCall target n cursor = true) :
     head? cursor.residual = some target :=
   (of_decide_eq_true h).1
+
+/-- A cursor at which `atCall target n` holds has `n` calls of `target` before it. -/
+theorem occurrences_trace_of_atCall {target : P.A} {n : ℕ} {program : FreeM P α}
+    {cursor : Cursor program} (h : atCall target n cursor = true) :
+    TraceList.occurrences target cursor.trace = n :=
+  (of_decide_eq_true h).2
 
 end Cursor
 
