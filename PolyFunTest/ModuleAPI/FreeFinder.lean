@@ -12,11 +12,12 @@ import PolyFun.PFunctor.Free.Measure.Selected
 # The finder inequality through ordinary imports
 
 The bodies of `PFunctor.OpSpec.slack`, `PFunctor.OpSpec.finder` and `PFunctor.FreeM.slack` are
-public. The first examples evaluate them by `rfl`, and fail if a body is hidden.
+public, and the first examples evaluate them by `rfl`. The module proves its own equations for
+them by `rfl`, so with a body hidden the module itself does not build.
 
-The last examples are the uses of a consumer whose programs and results live in `Type`: the
-finder inequality and the existence threshold for sets of `k a` answers, when the answers to a
-request are equally likely.
+The last examples are the uses of a consumer whose programs and results live in `Type`, when the
+answers to a request are equally likely: the finder inequality and the existence threshold for
+sets of `k a` answers.
 -/
 
 universe uA uB uC uD v

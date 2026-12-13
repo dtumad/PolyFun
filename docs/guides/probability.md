@@ -142,8 +142,8 @@ relates kernel comparison to function factorization for deterministic experiment
   by products. The statements are finite sums over `ℝ≥0∞`. Mathlib's `setBernoulli` is the
   measure for one probability shared by every element. A subset with a marked element is an
   element that is taken together with a subset of the others
-  (`Finset.sum_powerset_prod_mul_prod_sdiff_mul_sum`), and the weight of the random subset is
-  bounded through the subsets of a family when every subset outside it has small weight
+  (`Finset.sum_powerset_prod_mul_prod_sdiff_mul_sum`). When every subset outside a family has
+  small weight, the mean weight of the random subset is bounded through the subsets in the family
   (`ENNReal.sum_mul_le_add_mul_sum_indicator`).
 - **Guessing one coordinate of a product**
   ([`Integral/Marginal`](../../ToCslib/MeasureTheory/Integral/Marginal.lean)).
@@ -233,9 +233,9 @@ relates kernel comparison to function factorization for deterministic experiment
   answer ([polynomial functors](pfunctor.md#selected-trees)). Over finite answers with
   probability measures, let `obs a` bound the measure of every set of answers to `a` that
   contains no marked set (`Display.ContainsMarked`). The slack of a program, `FreeM.slack obs t`,
-  keeps the factor `1 - obs a` of the least slack below each request, so on a program that asks
+  keeps the factor `1 - obs a` of the least slack below each request. On a program that asks
   the same requests on every path it is the product of the factors. `OpSpec.finder S ν` is the
-  probability that a finder returns a selected tree: it runs once below every answer, and
+  probability that a finder returns a selected tree. The finder runs once below every answer. It
   succeeds when the answers below which a run succeeded contain a marked set and an answer drawn
   from `ν` is one of them. The finder that draws the answer first has the same probability
   (`OpSpec.finder_apply_eq_sum_mul`). `finder_bound` bounds the weight of a postcondition by
