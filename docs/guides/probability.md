@@ -250,7 +250,12 @@ relates kernel comparison to function factorization for deterministic experiment
   this bound over a finite family of rules, for the fork whose rule is chosen from the output of
   the first run (`forkBy`). Restricted to one rule, that fork is the fork at the rule
   (`wpFold_lintegral_forkBy_eq_forkUntil`). The folds of the fork programs for every
-  specification are in [`Free/WP/Stopping`](../../PolyFun/PFunctor/Free/WP/Stopping.lean).
+  specification are in [`Free/WP/Stopping`](../../PolyFun/PFunctor/Free/WP/Stopping.lean), with
+  the possible outputs of `forkBy` (`some_mem_support_forkBy_iff`). The traces of a diverging
+  fork share the trace of the prefix and continue with two different answers to one request
+  (`Path.Forked.exists_trace_eq_of_diverges`), and a path stops before call `n` of an operation
+  exactly when it holds more than `n` calls of it
+  (`Path.head?_residual_cut_atCall_ne_none_iff`).
 - **The expectation readings**
   ([`Free/Measure/WP`](../../PolyFun/PFunctor/Free/Measure/WP.lean)).
   `expectationWPMonad ν` is the weakest-precondition interpretation of `expectationAlgebra ν`, in
