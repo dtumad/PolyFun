@@ -6,7 +6,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFun.PFunctor.Supply
-public import PolyFunTest.PFunctor.FreeCursorOccurrenceExamples
+public import PolyFunTest.PFunctor.FreeCursorStoppingNested
 
 /-! # Positional answer supply examples
 

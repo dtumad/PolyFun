@@ -15,15 +15,15 @@ public import PolyFun.PFunctor.Trace
 `PFunctor.Supply.run` executes a program against a positional answer supply.
 `PFunctor.Supply.runPath` performs the same execution and returns the typed `FreeM.Path` it
 selected in place of the result. This lets a run be compared with structures indexed by paths, such
-as cursors, occurrence contexts and `PFunctor.FreeM.Cursor.ForkView`.
+as cursors and the forked paths `PFunctor.FreeM.Path.Forked`.
 
 The key fact is that a supply determines the trace positionally: the answer a successful run
 takes at the `n`-th occurrence of a position is the supply's `n`-th answer there. Substituting an
 answer in the supply therefore substitutes an answer at one occurrence of the executed trace. This
 makes
 `Supply.setAt` a way to rewind a run rather than an arbitrary edit. The answers at other
-occurrences stay the same. This is the shared-prefix property that `FreeM.Cursor.ForkView` gets
-by construction from keeping its occurrence context.
+occurrences stay the same. This is the shared-prefix property that a `PFunctor.FreeM.Path.Forked`
+has by construction, because its two paths continue one cursor.
 
 ## Main definitions
 

@@ -275,12 +275,6 @@ request traces in [parallel reports](../../Examples/Tutorials/ParallelReports.le
 free-handler composition can change which requests synchronize, so unrestricted interchange is
 not promised.
 
-`Occurrence.completeWith answer` supplies the selected query's answer and executes its suffix.
-`Cursor.forkAtWith` executes a shared prefix once, then supplies two answers and retains both
-typed completions. It does not ask the handler for either selected answer. **Both suffixes
-still execute their effects independently**: this is not rollback or automatic state
-isolation, so speculative callers should fork over a read-only interface.
-
 ### Stopping a run at a rule
 
 A stopping rule is a function `stop : Cursor program → Bool` on the prefixes of a run. It may
@@ -290,10 +284,15 @@ the first prefix at which the rule holds, or to its end, and returns that cursor
 The two agree: running to the end and cutting the path is running to the stopping point and then
 running `cursor.residual` (`withPath_bind_cut`). A complete run is therefore a run to the stopping
 point, a run of what is left, and the plug (`withPath_eq_takeUntil_bind`). Rerunning what is left
-after the cut runs the prefix once and the rest twice (`withPath_bind_rerun_cut`), and the second
-run executes its effects again. `Cursor.atCall target n` is the rule that stops before call `n` of
-one operation. A rule decides from the prefix alone. `FreeM.runUntil` is a different operation: it
-runs a program through a handler that may decline a call, with the handler's state
-([pausing runs](../../PolyFun/PFunctor/Handler/Charge.lean)). The definitions and laws are in
+after the cut runs the prefix once and the rest twice (`withPath_bind_rerun_cut`). **Both runs of
+the rest execute their effects independently**: this is not rollback or automatic state isolation,
+so speculative callers should fork over a read-only interface. `Cursor.atCall target n` is the rule
+that stops before call `n` of one operation, and a path with fewer calls runs to its end
+(`Path.head?_residual_cut_atCall_ne_none_iff`). A rule decides from the prefix alone.
+`FreeM.runUntil` is a different operation: it runs a program through a handler that may decline a
+call, with the handler's state ([pausing runs](../../PolyFun/PFunctor/Handler/Charge.lean)). The
+definitions and laws are in
 [stopping rules](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean), and
-[closed examples](../../PolyFunTest/PFunctor/FreeCursorStoppingExamples.lean) evaluate them.
+[closed examples](../../PolyFunTest/PFunctor/FreeCursorStoppingExamples.lean) evaluate them. A
+[second set](../../PolyFunTest/PFunctor/FreeCursorStoppingNested.lean) uses a program whose shape
+depends on its answers and a rule chosen from the output (`FreeM.forkBy`).

@@ -406,11 +406,11 @@ type constructor. Replay selects the continuation at the prescribed challenge.
 The ordinary counterpart draws a challenge and follows its indexed continuation. These equations do not assert Fiat-Shamir security or
 that the prescribed path was produced by a particular prover.
 
-At the free-program layer, typed replay trees retain a fixed prefix while
-branching over chosen responses. The
-[heterogeneous replay regression](../../PolyFunTest/PFunctor/ReplayTree.lean)
-uses different response types and continuation-dependent branch counts,
-checking every selected leaf's output and ordered trace. These are structural
+At the free-program layer, selected trees of lists of answers (`Display.sample`) retain a
+fixed prefix while branching over chosen responses. The
+[regression on lists of answers](../../PolyFunTest/PFunctor/DisplaySelectedSample.lean)
+uses different response types and list lengths that depend on earlier answers,
+checking every leaf's output and ordered trace. These are structural
 replay guarantees; probability bounds need a measure interpretation, and security bounds need
 downstream semantics.
 

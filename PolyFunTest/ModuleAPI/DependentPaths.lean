@@ -6,7 +6,7 @@ Authors: Devon Tuma
 
 module
 
-public import PolyFun.PFunctor.Free.Cursor.Fork
+public import PolyFun.PFunctor.Free.Cursor.Stopping
 import PolyFun.PFunctor.Free.Path.Bounded
 import PolyFun.PFunctor.Free.WP
 import PolyFun.PFunctor.Display.Free
@@ -17,44 +17,39 @@ public import PolyFun.Interaction.Basic.TypeTree
 
 Paths use both constructor and monadic node spellings. Explicitly aligning an
 index before rewriting tests the public equations under the default module
-boundary. The replay examples extract structural consumers from VCVio's
-`CryptoFoundations/ReplayFork` without choosing probability semantics.
+boundary. The fork examples are structural consumers of the stopping rules, of the kind a
+replay argument downstream uses, with no probability semantics chosen.
 -/
 
 @[expose] public section
 
-universe uA uB v w z uC uD uF
+universe uA uB v w uC uD uF
 
 namespace PolyFunTest.ModuleAPI.DependentPaths
 
 open PFunctor
 
+/-- A run to the rule that stops before the first call of an operation stops at a node that
+asks it. -/
 example {P : PFunctor.{uA, uB}} [DecidableEq P.A] {α : Type v} (target : P.A)
-    (next : P.B target → FreeM P α) (first second : P.B target) :
-    FreeM.Cursor.forkAtWith target (FreeM.liftBind target next) 0 first second =
-      FreeM.bind ((FreeM.Cursor.Occurrence.here next).completeWith first)
-        (fun firstCompletion => FreeM.map (fun secondCompletion => some
-          (FreeM.Cursor.ForkView.mk (.here next) firstCompletion secondCompletion))
-          ((FreeM.Cursor.Occurrence.here next).completeWith second)) :=
-  FreeM.Cursor.forkAtWith_liftBind_same_zero target next first second
+    (next : P.B target → FreeM P α) :
+    FreeM.takeUntil (FreeM.liftBind target next) (FreeM.Cursor.atCall target 0) =
+      FreeM.pure (FreeM.Cursor.root (FreeM.liftBind target next)) :=
+  FreeM.takeUntil_liftBind_of_stop (FreeM.Cursor.atCall_root_self target next)
 
 example {P : PFunctor.{uA, uB}} [DecidableEq P.A] {α : Type v} (target : P.A) (value : α)
-    (n : Nat) (first second : P.B target) :
-    FreeM.Cursor.forkAtWith target (pure value : FreeM P α) n first second = pure none := by
+    (n : Nat) :
+    FreeM.takeUntil (pure value : FreeM P α) (FreeM.Cursor.atCall target n) =
+      pure (FreeM.Cursor.root (pure value)) := by
   simp
 
-/-- Ordinary completion is an explicit completion at the answer of the issued query. -/
-example {P : PFunctor.{uA, uB}} {α : Type v} {target : P.A} {program : FreeM P α} {n : Nat}
-    (occurrence : FreeM.Cursor.Occurrence target program n) :
-    occurrence.complete = FreeM.liftBind target occurrence.completeWith :=
-  occurrence.complete_eq_liftBind
-
-example {P : PFunctor.{uA, uB}} {α : Type v} (target : P.A) (next : P.B target → FreeM P α)
-    (answer : P.B target) :
-    (FreeM.Cursor.Occurrence.here next).completeWith answer =
-      FreeM.map (fun suffix => FreeM.Cursor.Occurrence.Completion.mk answer suffix)
-        (FreeM.withPath (next answer)) :=
-  FreeM.Cursor.Occurrence.completeWith_here next answer
+/-- Running to the end and running what is left after the cut once more is the fork at the
+rule. -/
+example {P : PFunctor.{uA, uB}} {α : Type v} (program : FreeM P α)
+    (stop : FreeM.Cursor program → Bool) :
+    (FreeM.withPath program).bind (fun path => (FreeM.Path.cut program stop path).rerun) =
+      FreeM.forkUntil program stop :=
+  FreeM.withPath_bind_rerun_cut program stop
 
 example {P : PFunctor.{uA, uB}} {α : Type v} (a : P.A)
     (next : P.B a → FreeM P α) (path : FreeM.Path (FreeM.liftBind a next)) :
@@ -110,19 +105,19 @@ example {P : PFunctor.{uA, uB}} {α : Type v} (program : FreeM P α) :
     FreeM.map (FreeM.output program) (FreeM.withPath program) = program :=
   FreeM.map_output_withPath program
 
-/-- The dynamic replay interface keeps selector and observer universes independent. -/
+/-- A fork chosen from the output keeps the universes of the labels and of the program
+independent. -/
 def replayOutputs {P : PFunctor.{uA, uB}} [DecidableEq P.A] {α : Type v}
-    {κ : Type w} {β : Type z} (target : P.A) (program : FreeM P α)
-    (select : α → Option κ) (ordinal : κ → Nat)
-    (observe : (k : κ) → FreeM.Cursor.ForkView target program (ordinal k) → β) :
-    FreeM P (Option β) :=
-  FreeM.Cursor.locateAndForkBy target program select ordinal observe
+    {κ : Type w} (target : P.A) (program : FreeM P α)
+    (select : α → Option κ) (ordinal : κ → Nat) :
+    FreeM P (Option (κ × FreeM.Path.Forked program)) :=
+  FreeM.forkBy program select fun k => FreeM.Cursor.atCall target (ordinal k)
 
 example {P : PFunctor.{uA, uB}} [DecidableEq P.A] {α : Type v}
     (target : P.A) (program : FreeM P α) (path : FreeM.Path program) (n : Nat) :
-    (FreeM.Cursor.locateAt? target program path n).isSome ↔
-      n < TraceList.occurrences target (FreeM.Path.trace program path) := by
-  rw [FreeM.Cursor.locateAt?_isSome_iff_lt_occurrences]
+    FreeM.head? (FreeM.Path.cut program (FreeM.Cursor.atCall target n) path).1.residual ≠ none ↔
+      n < TraceList.occurrences target (FreeM.Path.trace program path) :=
+  FreeM.Path.head?_residual_cut_atCall_ne_none_iff target n program path
 
 example {P : PFunctor.{uA, uB}} (a : P.A) (post : P.B a → Prop) :
     FreeM.wpFold (OpSpec.demonic P) (FreeM.lift a) post = ∀ b, post b := by

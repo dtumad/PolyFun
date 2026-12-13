@@ -76,9 +76,10 @@ example : PFunctor.TraceList.getAt? (Path.trace nestedProgram nestedFalsePath)
       (exampleSupply.setAt ExampleOp.target 0 false) = some (nestedFalsePath, s') := ⟨_, rfl⟩
   exact Supply.getAt?_trace_runPath_setAt_of_pos_ne (by decide) hs' (by decide)
 
-/-- The completion the occurrence layer builds from that same substituted answer carries it at the
-same index, so the two accounts of "the answer at occurrence `0` of `target`" agree. -/
-example : PFunctor.TraceList.getAt? (Path.trace nestedProgram nestedFork.first.path)
+/-- The first path of the fork before the first call of `target` carries that same substituted
+answer at the same index, so the two accounts of "the answer at occurrence `0` of `target`"
+agree. -/
+example : PFunctor.TraceList.getAt? (Path.trace nestedProgram nestedFork.fst)
       ExampleOp.target 0 = PFunctor.TraceList.getAt?
         (Path.trace nestedProgram nestedFalsePath) ExampleOp.target 0 := rfl
 

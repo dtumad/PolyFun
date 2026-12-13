@@ -164,7 +164,7 @@ transport: use an existing transport theorem directly when its conclusion
 already matches, instead of asking `convert` to compare its types again.
 The ordinary-import examples in `PolyFunTest/ModuleAPI/DependentPaths.lean`
 exercise both forms, general dependent families, path composition, and the
-structural replay consumers used downstream.
+structural fork consumers used downstream.
 
 ### Monoid traces and dependent events
 
