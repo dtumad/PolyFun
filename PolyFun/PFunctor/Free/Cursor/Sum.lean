@@ -122,6 +122,30 @@ theorem cursorSum_leafCharge [AddZeroClass l] (Φ : OpSpec P l) (post : α → l
 
 /-! ## One step ahead -/
 
+/-- Extend a cursor at a request by one answer. -/
+@[expose] def Cursor.Spine.snoc {program : FreeM P α} {a : P.A} {next : P.B a → FreeM P α}
+    (spine : Cursor.Spine program (FreeM.liftBind a next)) (b : P.B a) : Cursor program :=
+  ⟨next b, spine.comp (.down b (.root (next b)))⟩
+
+@[simp]
+theorem Cursor.Spine.residual_snoc {program : FreeM P α} {a : P.A} {next : P.B a → FreeM P α}
+    (spine : Cursor.Spine program (FreeM.liftBind a next)) (b : P.B a) :
+    (spine.snoc b).residual = next b :=
+  rfl
+
+@[simp]
+theorem Cursor.Spine.length_snoc {program : FreeM P α} {a : P.A} {next : P.B a → FreeM P α}
+    (spine : Cursor.Spine program (FreeM.liftBind a next)) (b : P.B a) :
+    (spine.snoc b).length = spine.length + 1 := by
+  rw [Cursor.Spine.snoc, Cursor.length, Cursor.Spine.length_comp]
+  rfl
+
+theorem Cursor.Spine.trace_snoc {program : FreeM P α} {a : P.A} {next : P.B a → FreeM P α}
+    (spine : Cursor.Spine program (FreeM.liftBind a next)) (b : P.B a) :
+    (spine.snoc b).trace = spine.trace * FreeMonoid.of (α := P.Idx) ⟨a, b⟩ := by
+  rw [Cursor.Spine.snoc, Cursor.trace, Cursor.Spine.trace_comp]
+  simp [Cursor.Spine.trace]
+
 /-- The charge that a cursor expects one step ahead: at a request, the reading by `Φ` of the
 charges at the cursors below each answer, and zero at a leaf. -/
 @[expose] def Cursor.Spine.ahead [Zero l] (Φ : OpSpec P l) {program : FreeM P α}
@@ -174,6 +198,27 @@ theorem wpFold_takeUntil_le_cursorSum [AddCommMonoid l] [PartialOrder l]
       exact wpFold_takeUntil_le_cursorSum hΦ (next b) _ _
     · rw [takeUntil_liftBind_of_stop h]
       exact le_self_add
+
+/-- A run stops at once when the rule holds at the root. -/
+theorem takeUntil_of_stop_root :
+    (x : FreeM P α) → {stop : Cursor x → Bool} → stop (Cursor.root x) = true →
+    takeUntil x stop = FreeM.pure (Cursor.root x)
+  | .pure _, _, _ => rfl
+  | .liftBind _ _, _, h => takeUntil_liftBind_of_stop h
+
+/-- If the rule holds at the end of a path, it holds where the path is cut: the path is cut
+earlier at a cursor where the rule holds, or it is cut at its end. -/
+theorem Path.stop_cut_of_stop_ofPath :
+    (x : FreeM P α) → (stop : Cursor x → Bool) → (path : Path x) →
+    stop (Cursor.ofPath x path) = true → stop (Path.cut x stop path).1 = true
+  | .pure _, _, _, h => h
+  | .liftBind a next, stop, ⟨answer, path⟩, h => by
+    cases hroot : stop (Cursor.root (FreeM.liftBind a next))
+    · rw [Path.cut_of_not_stop hroot]
+      exact Path.stop_cut_of_stop_ofPath (next answer) (fun c => stop (Cursor.down answer c))
+        path h
+    · rw [Path.cut_of_stop hroot]
+      exact hroot
 
 /-! ## Two specifications -/
 
@@ -249,6 +294,109 @@ theorem wpFold_le_wpFold_add_cursorSum [AddCommMonoid l] [PartialOrder l] [IsOrd
       _ = Φ₀ a (fun b => wpFold Φ₀ (next b) post) + (ε (Cursor.root _) +
             Φ₀ a fun b => cursorSum Φ₀ (next b) fun cursor => ε (Cursor.down b cursor)) := by
           rw [hadd a, add_assoc, add_comm (ε _)]
+
+/-! ## A run read by two stateful specifications, up to a stopping rule
+
+A specification with carrier `S → l` reads a request in a state. The statements below compare two
+such specifications on one program. A rule `stop` on cursors and states marks where the comparison
+ends: before it the two readings of each request differ by at most `ε`, and at it the second
+reading is worth at most `v`. -/
+
+section Stateful
+
+variable {S : Type*}
+
+/-- The reading of a run that ends at the first cursor and state where `stop` holds, where it is
+worth `v`. A run that reaches a leaf without stopping is worth zero. -/
+@[expose] def stopFold [Zero l] (Φ : OpSpec P (S → l)) :
+    (x : FreeM P α) → (Cursor x → S → Bool) → (Cursor x → S → l) → S → l
+  | .pure r, stop, v, s =>
+    if stop (Cursor.root (FreeM.pure r)) s then v (Cursor.root (FreeM.pure r)) s else 0
+  | .liftBind a next, stop, v, s =>
+    if stop (Cursor.root (FreeM.liftBind a next)) s then v (Cursor.root (FreeM.liftBind a next)) s
+    else Φ a (fun b => stopFold Φ (next b) (fun c => stop (Cursor.down b c))
+      fun c => v (Cursor.down b c)) s
+
+theorem stopFold_liftBind_of_stop [Zero l] (Φ : OpSpec P (S → l)) {a : P.A}
+    {next : P.B a → FreeM P α} {stop : Cursor (FreeM.liftBind a next) → S → Bool}
+    (v : Cursor (FreeM.liftBind a next) → S → l) {s : S}
+    (h : stop (Cursor.root (FreeM.liftBind a next)) s = true) :
+    stopFold Φ (FreeM.liftBind a next) stop v s = v (Cursor.root (FreeM.liftBind a next)) s := by
+  rw [stopFold, ite_eq_left h]
+
+theorem stopFold_liftBind_of_not_stop [Zero l] (Φ : OpSpec P (S → l)) {a : P.A}
+    {next : P.B a → FreeM P α} {stop : Cursor (FreeM.liftBind a next) → S → Bool}
+    (v : Cursor (FreeM.liftBind a next) → S → l) {s : S}
+    (h : stop (Cursor.root (FreeM.liftBind a next)) s = false) :
+    stopFold Φ (FreeM.liftBind a next) stop v s =
+      Φ a (fun b => stopFold Φ (next b) (fun c => stop (Cursor.down b c))
+        fun c => v (Cursor.down b c)) s := by
+  rw [stopFold, ite_eq_right (by rw [h]; exact Bool.false_ne_true)]
+
+/-- **Two specifications, up to a stopping rule.** Suppose that where `stop` holds the second
+reading of what is left is at most `v`, and that elsewhere the two readings of the request at the
+cursor differ by at most `ε`. Then the second value of the program is at most the first value,
+plus the sum of `ε` over cursors, plus the reading of the run that ends where `stop` first holds
+with worth `v`, both read by the first specification. -/
+theorem wpFold_le_wpFold_add_cursorSum_add_stopFold [AddCommMonoid l] [PartialOrder l]
+    [IsOrderedAddMonoid l] [CanonicallyOrderedAdd l] {Φ₀ : OpSpec P (S → l)}
+    (hmono : Φ₀.Monotone) (hadd : Φ₀.Additive) (Φ₁ : OpSpec P (S → l)) (post : α → S → l) :
+    (x : FreeM P α) → (stop : Cursor x → S → Bool) → (ε v : Cursor x → S → l) →
+    (∀ cursor s, stop cursor s = true → wpFold Φ₁ cursor.residual post s ≤ v cursor s) →
+    (∀ cursor s, stop cursor s = false → stepThen Φ₁ Φ₁ post cursor.residual s ≤
+      stepThen Φ₀ Φ₁ post cursor.residual s + ε cursor s) →
+    ∀ s, wpFold Φ₁ x post s ≤
+      wpFold Φ₀ x post s + cursorSum Φ₀ x ε s + stopFold Φ₀ x stop v s
+  | .pure _, _, _, _, _, _, _ => le_add_right le_self_add
+  | .liftBind a next, stop, ε, v, hstop, hstep, s => by
+    cases h : stop (Cursor.root (FreeM.liftBind a next)) s
+    · have ih : ∀ b, wpFold Φ₁ (next b) post ≤
+          wpFold Φ₀ (next b) post +
+            (cursorSum Φ₀ (next b) fun c => ε (Cursor.down b c)) +
+            stopFold Φ₀ (next b) (fun c => stop (Cursor.down b c)) fun c => v (Cursor.down b c) :=
+        fun b => wpFold_le_wpFold_add_cursorSum_add_stopFold hmono hadd Φ₁ post (next b) _ _ _
+          (fun c => hstop (Cursor.down b c)) fun c => hstep (Cursor.down b c)
+      rw [stopFold_liftBind_of_not_stop Φ₀ v h, cursorSum_liftBind, wpFold_liftBind,
+        wpFold_liftBind]
+      calc Φ₁ a (fun b => wpFold Φ₁ (next b) post) s
+          ≤ Φ₀ a (fun b => wpFold Φ₁ (next b) post) s + ε (Cursor.root _) s :=
+            hstep (Cursor.root _) s h
+        _ ≤ Φ₀ a (fun b => wpFold Φ₀ (next b) post +
+              (cursorSum Φ₀ (next b) fun c => ε (Cursor.down b c)) +
+              stopFold Φ₀ (next b) (fun c => stop (Cursor.down b c))
+                fun c => v (Cursor.down b c)) s + ε (Cursor.root _) s :=
+            add_le_add_left (hmono a ih s) _
+        _ = _ := by
+            rw [hadd a, hadd a]
+            simp only [Pi.add_apply]
+            rw [add_right_comm, add_right_comm (Φ₀ a _ s), add_assoc (Φ₀ a _ s)]
+    · rw [stopFold_liftBind_of_stop Φ₀ v h]
+      exact (hstop _ s h).trans le_add_self
+
+/-- If the two readings agree on every request away from `stop`, the second value is at most the
+first value plus the reading of the run that ends where `stop` first holds. -/
+theorem wpFold_le_wpFold_add_stopFold [AddCommMonoid l] [PartialOrder l]
+    [IsOrderedAddMonoid l] [CanonicallyOrderedAdd l] {Φ₀ : OpSpec P (S → l)}
+    (hmono : Φ₀.Monotone) (hadd : Φ₀.Additive) (hzero : ∀ a, Φ₀ a 0 = 0) (Φ₁ : OpSpec P (S → l))
+    (post : α → S → l) (x : FreeM P α) (stop : Cursor x → S → Bool) (v : Cursor x → S → l)
+    (hstop : ∀ cursor s, stop cursor s = true → wpFold Φ₁ cursor.residual post s ≤ v cursor s)
+    (hstep : ∀ cursor s, stop cursor s = false → stepThen Φ₁ Φ₁ post cursor.residual s ≤
+      stepThen Φ₀ Φ₁ post cursor.residual s) (s : S) :
+    wpFold Φ₁ x post s ≤ wpFold Φ₀ x post s + stopFold Φ₀ x stop v s := by
+  have h := wpFold_le_wpFold_add_cursorSum_add_stopFold hmono hadd Φ₁ post x stop 0 v hstop
+    (fun cursor s hs => (hstep cursor s hs).trans le_self_add) s
+  have hsum : ∀ (y : FreeM P α), cursorSum Φ₀ y (0 : Cursor y → S → l) = 0 := by
+    intro y
+    induction y using FreeM.rec with
+    | pure r => rfl
+    | liftBind a next ih =>
+      rw [cursorSum_liftBind]
+      change (0 : S → l) + Φ₀ a (fun b => cursorSum Φ₀ (next b) 0) = 0
+      rw [funext ih, zero_add]
+      exact hzero a
+  rwa [hsum, Pi.zero_apply, add_zero] at h
+
+end Stateful
 
 end FreeM
 
