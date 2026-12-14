@@ -181,13 +181,13 @@ theorem wpFold_lintegral_forkBy_eq_forkUntil {ι : Type w} [DecidableEq ι] (pro
 section Diverges
 
 /-- The integral of what is left when it starts with a request, and zero when it has finished. -/
-private noncomputable def stopValue (S : α → ℝ≥0∞) : FreeM P α → ℝ≥0∞
+@[expose] noncomputable def stopValue (S : α → ℝ≥0∞) : FreeM P α → ℝ≥0∞
   | .pure _ => 0
   | .liftBind a next => ∫⁻ b, wpFold (OpSpec.lintegral ν) (next b) S ∂ν a
 
 /-- When `S` vanishes on the runs that end before the rule holds, its integral is the integral
 to the stopping point of the integral of what is left after a request. -/
-private theorem wpFold_eq_wpFold_takeUntil_stopValue (program : FreeM P α)
+theorem wpFold_eq_wpFold_takeUntil_stopValue (program : FreeM P α)
     (stop : Cursor program → Bool) (S : α → ℝ≥0∞)
     (hreach : ∀ path, S (output program path) ≠ 0 →
       head? (Path.cut program stop path).1.residual ≠ none) :
