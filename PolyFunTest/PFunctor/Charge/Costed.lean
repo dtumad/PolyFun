@@ -151,4 +151,49 @@ example : ((Stateful.lift (S := PUnit) hashByCompress).link countingSteps).Withi
   refine Stateful.WithinCharge.link (d := fun _ => 3) ?_ countingSteps_withinCharge
   exact Handler.WithinCharge.lift fun _ => by cost_bound [hashByCompress]
 
+/-- The setup bit seeds a counter. The final step reads the counter after all client calls. -/
+example (x : FreeM Compress Bool) (q : ℕ) (hx : x.IsChargeBound (fun _ => 1) q) :
+    (FreeM.bind (FreeM.lift (P := Step) ()) fun b =>
+      FreeM.bind (countingSteps.run x (Bool.toNat b)) fun r =>
+        FreeM.bind (FreeM.lift (P := Step) ()) fun c =>
+          pure (r.1 && c, r.2)).IsChargeBound (fun _ => 1) (1 + 3 * q + 1) := by
+  refine Stateful.runReduction_isChargeBound (h := fun _ => countingSteps)
+    (finish := fun _ r => FreeM.bind (FreeM.lift (P := Step) ()) fun c =>
+      pure (r.1 && c, r.2)) Bool.toNat (scale 3) ?_ ?_ hx ?_
+  · cost_bound
+  · intro k
+    simpa [Function.comp_def] using countingSteps_withinCharge
+  · intro k r
+    cost_bound
+
+/-- Charge local work once and pay for two computations of cost `t` and two steps per call. -/
+def linkPrice (t : ℕ) : ℕ × ℕ →+o ℕ where
+  toFun u := u.1 + u.2 * (t + t + 2)
+  map_zero' := by simp
+  map_add' a b := by simp [add_mul]; ac_rfl
+  monotone' _ _ h := add_le_add h.1 (Nat.mul_le_mul_right _ h.2)
+
+/-- A pair of independent bounds suffices, with no setup or finishing charge. -/
+example {P Q : PFunctor.{0, 0}} {S : Type} (x : FreeM P Bool) (s : S)
+    (h : Stateful (FreeM Q) S P) (time calls : P.A → ℕ) (d : Q.A → ℕ) (T q t : ℕ)
+    (ht : x.IsChargeBound time T) (hq : x.IsChargeBound calls q)
+    (hh : h.WithinCharge d (fun a => time a + calls a * (t + t + 2))) :
+    (h.run x s).IsChargeBound d (T + q * (t + t + 2)) := by
+  have hx := isChargeBound_prod_iff.mpr ⟨ht, hq⟩
+  have hb := Stateful.runReduction_isChargeBound (setup := pure ())
+    (h := fun _ => h) (finish := fun _ r => pure r) (fun _ => s) (linkPrice t)
+    (A := 0) (F := 0) (isChargeBound_pure _) (fun _ => hh) hx
+    (fun _ _ => isChargeBound_pure _)
+  simpa [FreeM.bind_pure] using! hb
+
+/-- The original reduction also runs within its budget with a trivial private state. -/
+example (x : FreeM Hash Bool) (q : ℕ) (hx : x.IsChargeBound (fun _ => 1) q) :
+    (FreeM.bind oneEachSide.setup fun k =>
+      FreeM.bind ((Stateful.lift (oneEachSide.handler k)).run x ()) fun r =>
+        oneEachSide.finish k r.1).IsChargeBound (fun _ => 1) (oneEachSide.bound q) :=
+  Stateful.runReduction_isChargeBound (h := fun k => Stateful.lift (oneEachSide.handler k))
+    (finish := fun k r => oneEachSide.finish k r.1) (fun _ => ()) oneEachSide.exchange
+    oneEachSide.setup_le (fun k => (oneEachSide.certificate k).lift) hx
+    (fun k r => oneEachSide.finish_le k r.1)
+
 end PolyFunTest.ChargeCosted
