@@ -36,6 +36,13 @@ Three readings of a program are sums over cursors:
   root plus the sum of the charge that each cursor expects one step ahead.
 * `PFunctor.FreeM.wpFold_takeUntil_le_cursorSum`: the charge at the cursor where a run stops is
   at most the sum of the charges along the run.
+* `PFunctor.FreeM.wpFold_takeUntil_le_add_cursorSum_ahead`: a union bound along the run, for a
+  monotone subadditive specification. The charge where a run stops is at most the charge at the
+  root plus the sum of the charge each cursor expects one step ahead, before the stop.
+* `PFunctor.FreeM.wpFold_withPath_le_cursorSum_ahead`: the same bound for a rule that holds at the
+  end of a run.
+* `PFunctor.FreeM.cursorSum_le_of_isRollBound`: charges for each request, bounded by a potential
+  that drops by the charge at each allowed request.
 * `PFunctor.FreeM.wpFold_add_cursorSum_stepThen`: two specifications differ by a sum over
   cursors. At each cursor the run so far is read by the first specification and the rest by the
   second, and the two sides differ in which of them reads the request at the cursor.
@@ -54,6 +61,14 @@ variable {P : PFunctor.{uA, uB}} {α : Type v} {l : Type w}
 /-- A specification is additive when each operation is additive in its continuation. -/
 @[expose] def OpSpec.Additive [Add l] (Φ : OpSpec P l) : Prop :=
   ∀ (a : P.A) (k₁ k₂ : P.B a → l), Φ a (fun b => k₁ b + k₂ b) = Φ a k₁ + Φ a k₂
+
+/-- A specification is subadditive when each operation is at most additive in its continuation. -/
+@[expose] def OpSpec.Subadditive [Add l] [LE l] (Φ : OpSpec P l) : Prop :=
+  ∀ (a : P.A) (k₁ k₂ : P.B a → l), Φ a (fun b => k₁ b + k₂ b) ≤ Φ a k₁ + Φ a k₂
+
+theorem OpSpec.Additive.subadditive [Add l] [Preorder l] {Φ : OpSpec P l} (hΦ : Φ.Additive) :
+    Φ.Subadditive :=
+  fun a k₁ k₂ => (hΦ a k₁ k₂).le
 
 namespace FreeM
 
@@ -200,6 +215,48 @@ theorem wpFold_takeUntil_le_cursorSum [AddCommMonoid l] [PartialOrder l]
     · rw [takeUntil_liftBind_of_stop h]
       exact le_self_add
 
+/-- **A union bound along the run.** For a monotone subadditive specification, the charge at the
+cursor where a run stops is at most the charge at the root plus the sum, over the cursors where
+the rule fails, of the charge that the cursor expects one step ahead. -/
+theorem wpFold_takeUntil_le_add_cursorSum_ahead [AddCommMonoid l] [PartialOrder l]
+    [CanonicallyOrderedAdd l] {Φ : OpSpec P l} (hmono : Φ.Monotone) (hsub : Φ.Subadditive) :
+    (x : FreeM P α) → (stop : Cursor x → Bool) → (c : Cursor x → l) →
+    wpFold Φ (takeUntil x stop) c ≤ c (Cursor.root x) +
+      cursorSum Φ x fun cursor => if stop cursor then 0 else Cursor.ahead Φ c cursor
+  | .pure _, _, _ => le_self_add
+  | .liftBind a next, stop, c => by
+    cases h : stop (Cursor.root (FreeM.liftBind a next))
+    · rw [takeUntil_liftBind_of_not_stop h, wpFold_liftBind, cursorSum_liftBind, h]
+      refine le_trans ?_ le_add_self
+      refine (hmono a fun b => ?_).trans (hsub a _ _)
+      rw [wpFold_map']
+      refine (wpFold_takeUntil_le_add_cursorSum_ahead hmono hsub (next b) _ _).trans
+        (le_of_eq ?_)
+      simp only [Cursor.ahead_down]
+      rfl
+    · rw [takeUntil_liftBind_of_stop h]
+      exact le_self_add
+
+/-- **Charges for each request, bounded by a potential.** Let `V budget` be such that, at each
+allowed request, its charge plus the reading of `V` at the reduced budget is at most `V` at the
+budget. Then the sum of a charge at most the charge of each request is at most `V` at the starting
+budget. -/
+theorem cursorSum_le_of_isRollBound [AddCommMonoid l] [PartialOrder l] [IsOrderedAddMonoid l]
+    [CanonicallyOrderedAdd l] {Φ : OpSpec P l} (hmono : Φ.Monotone) {B : Type*}
+    (canRoll : P.A → B → Prop) (cost : P.A → B → B) (e : P.A → l) (V : B → l)
+    (hpot : ∀ (a : P.A) (budget : B), canRoll a budget →
+      e a + Φ a (fun _ => V (cost a budget)) ≤ V budget) :
+    (x : FreeM P α) → (c : Cursor x → l) →
+    (∀ cursor, c cursor ≤ headCharge e cursor.residual) → (budget : B) →
+    IsRollBound x budget canRoll cost → cursorSum Φ x c ≤ V budget
+  | .pure _, _, h, _, _ => (h _).trans zero_le
+  | .liftBind a next, c, h, budget, hbound => by
+    rw [isRollBound_liftBind_iff] at hbound
+    rw [cursorSum_liftBind]
+    exact (add_le_add (h _) (hmono a fun b => cursorSum_le_of_isRollBound hmono canRoll cost e V
+      hpot (next b) _ (fun cursor => h (Cursor.down b cursor)) _ (hbound.2 b))).trans
+      (hpot a budget hbound.1)
+
 /-- A run stops at once when the rule holds at the root. -/
 theorem takeUntil_of_stop_root :
     (x : FreeM P α) → {stop : Cursor x → Bool} → stop (Cursor.root x) = true →
@@ -229,6 +286,34 @@ theorem Cursor.trace_ofPath :
     change (Cursor.down answer (Cursor.ofPath (next answer) tail)).trace = _
     rw [Cursor.trace_down, Cursor.trace_ofPath (next answer) tail]
     rfl
+
+/-- **A rule that holds at the end of a run.** For a monotone subadditive specification that reads
+each constant as at most itself, the charge `v` at the end of a run where the rule holds is at
+most the sum, over the cursors where the rule fails, of the charge each expects one step ahead.
+The rule must fail at the root. -/
+theorem wpFold_withPath_le_cursorSum_ahead [AddCommMonoid l] [PartialOrder l]
+    [CanonicallyOrderedAdd l] {Φ : OpSpec P l} (hmono : Φ.Monotone) (hsub : Φ.Subadditive)
+    (hconst : ∀ a t, Φ a (fun _ => t) ≤ t) (x : FreeM P α) (stop : Cursor x → Bool) (v : l)
+    (hroot : stop (Cursor.root x) = false) :
+    wpFold Φ (withPath x) (fun path => if stop (Cursor.ofPath x path) then v else 0) ≤
+      cursorSum Φ x fun cursor =>
+        if stop cursor then 0 else Cursor.ahead Φ (fun c => if stop c then v else 0) cursor :=
+  calc wpFold Φ (withPath x) (fun path => if stop (Cursor.ofPath x path) then v else 0)
+      ≤ wpFold Φ (withPath x) (fun path => if stop (Path.cut x stop path).1 then v else 0) := by
+        refine wpFold_mono hmono _ fun path => ?_
+        by_cases h : stop (Cursor.ofPath x path) = true
+        · rw [ite_eq_left h, ite_eq_left (Path.stop_cut_of_stop_ofPath x stop path h)]
+        · rw [ite_eq_right h]
+          exact zero_le
+    _ = wpFold Φ (takeUntil x stop) fun cursor =>
+          wpFold Φ (withPath cursor.residual) fun _ => if stop cursor then v else 0 :=
+        wpFold_withPath_cut Φ x stop fun pointed => if stop pointed.1 then v else 0
+    _ ≤ wpFold Φ (takeUntil x stop) fun cursor => if stop cursor then v else 0 :=
+        wpFold_mono hmono _ fun cursor => wpFold_const_le hmono (fun a => hconst a _) _
+    _ ≤ _ := by
+        refine (wpFold_takeUntil_le_add_cursorSum_ahead hmono hsub x stop _).trans (le_of_eq ?_)
+        rw [hroot]
+        exact zero_add _
 
 /-! ## Two specifications -/
 
