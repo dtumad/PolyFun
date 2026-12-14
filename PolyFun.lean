@@ -483,6 +483,7 @@ public import PolyFun.PFunctor.Handler.Stateful.Link
 public import PolyFun.PFunctor.Handler.Stateful.Projection
 public import PolyFun.PFunctor.Handler.Stateful.Relational
 public import PolyFun.PFunctor.Handler.Stateful.Relational.Measure
+public import PolyFun.PFunctor.Handler.Stateful.TestPullback
 public import PolyFun.PFunctor.Handler.Sum
 public import PolyFun.PFunctor.Handler.Summary
 public import PolyFun.PFunctor.InternalHom
@@ -504,6 +505,7 @@ public import PolyFun.PFunctor.Lens.Factorization
 public import PolyFun.PFunctor.Lens.MonoEpi
 public import PolyFun.PFunctor.Lens.Monomial
 public import PolyFun.PFunctor.Lens.State
+public import PolyFun.PFunctor.Lens.TestPullback
 public import PolyFun.PFunctor.Lens.Universal
 public import PolyFun.PFunctor.Lens.Yoneda
 public import PolyFun.PFunctor.M
