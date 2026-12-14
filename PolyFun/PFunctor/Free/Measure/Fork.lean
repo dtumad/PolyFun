@@ -17,8 +17,12 @@ A fork of a program at a stopping rule runs the program to the stopping point an
 is left twice (`PFunctor.FreeM.forkUntil`). This file bounds the integral of a postcondition on
 the program by integrals over its forks, for answer measures `ν` of total mass at most one.
 
-For every rule, the square of the integral is at most the integral over the fork of the product
-of the postcondition at the two outputs (`sq_wpFold_lintegral_le_forkUntil`).
+Every fork has one shape: the two runs share a program, and each completes it with a program of
+the same value. The square of the integral is then at most the integral over the shared program
+of the product of the two completions (`sq_wpFold_lintegral_le_completions`). The fork at a
+stopping rule shares the run up to the stopping point, so for every rule the square of the
+integral is at most the integral over the fork of the product of the postcondition at the two
+outputs (`sq_wpFold_lintegral_le_forkUntil`).
 
 Over discrete answers the two runs can be asked to take different answers where they part
 (`Path.Forked.Diverges`). Then the square of the integral is at most the integral over the
@@ -34,6 +38,7 @@ from the output of the first run (`PFunctor.FreeM.forkBy`).
 
 * `PFunctor.FreeM.sq_wpFold_lintegral_le`: the square of an integral is at most the integral of
   the square.
+* `PFunctor.FreeM.sq_wpFold_lintegral_le_completions`: two completions of a shared program.
 * `PFunctor.FreeM.sq_wpFold_lintegral_le_forkUntil`: two runs from one stopping point.
 * `PFunctor.FreeM.sq_wpFold_lintegral_le_forkUntil_diverges_add`: two runs with different
   answers at the stopping point.
@@ -70,14 +75,15 @@ theorem wpFold_lintegral_mul_le (c : ℝ≥0∞) (x : FreeM P α) (f : α → �
     wpFold (OpSpec.lintegral ν) x f * c ≤ wpFold (OpSpec.lintegral ν) x fun y => f y * c := by
   simpa only [mul_comm] using mul_wpFold_lintegral_le ν c x f
 
-/-- The product of two integrals of one program is at most the integral over two runs of the
-product, for all answer measures. -/
-theorem wpFold_lintegral_mul_wpFold_lintegral_le (x : FreeM P α) (f g : α → ℝ≥0∞) :
-    wpFold (OpSpec.lintegral ν) x f * wpFold (OpSpec.lintegral ν) x g ≤
+/-- The product of the integrals of two programs is at most the integral over a run of each of
+the product, for all answer measures. -/
+theorem wpFold_lintegral_mul_wpFold_lintegral_le {β : Type*} (x : FreeM P α) (y : FreeM P β)
+    (f : α → ℝ≥0∞) (g : β → ℝ≥0∞) :
+    wpFold (OpSpec.lintegral ν) x f * wpFold (OpSpec.lintegral ν) y g ≤
       wpFold (OpSpec.lintegral ν) x fun y₁ =>
-        wpFold (OpSpec.lintegral ν) x fun y₂ => f y₁ * g y₂ :=
+        wpFold (OpSpec.lintegral ν) y fun y₂ => f y₁ * g y₂ :=
   (wpFold_lintegral_mul_le ν _ x f).trans
-    (wpFold_mono (OpSpec.lintegral_mono ν) x fun y₁ => mul_wpFold_lintegral_le ν (f y₁) x g)
+    (wpFold_mono (OpSpec.lintegral_mono ν) x fun y₁ => mul_wpFold_lintegral_le ν (f y₁) y g)
 
 /-- Under answer measures of total mass at most one, the square of an integral is at most the
 integral of the square. -/
@@ -95,6 +101,31 @@ theorem wpFold_lintegral_le_one [∀ a, IsSubprobabilityMeasure (ν a)] (x : Fre
     {f : α → ℝ≥0∞} (hf : ∀ y, f y ≤ 1) : wpFold (OpSpec.lintegral ν) x f ≤ 1 :=
   (wpFold_mono (OpSpec.lintegral_mono ν) x hf).trans (wpFold_lintegral_const_le ν x 1)
 
+/-! ## Two completions of a shared program -/
+
+/-- **Two completions of a shared program.** Under answer measures of total mass at most one,
+suppose that after each output `t` of `shared`, the programs `first t` and `second t` have the
+same value `V t`; their outputs may depend on `t`. Then the square of the integral of `V` over
+`shared` is at most the integral over `shared` of the product of the two completions. A fork
+chooses what its two runs share and how each completes it; the forks of this library are
+instances. -/
+theorem sq_wpFold_lintegral_le_completions [∀ a, IsSubprobabilityMeasure (ν a)]
+    {γ : Type*} {β₁ β₂ : γ → Type*} (shared : FreeM P γ) (first : (t : γ) → FreeM P (β₁ t))
+    (second : (t : γ) → FreeM P (β₂ t)) (g₁ : (t : γ) → β₁ t → ℝ≥0∞)
+    (g₂ : (t : γ) → β₂ t → ℝ≥0∞) (V : γ → ℝ≥0∞)
+    (hfirst : ∀ t, wpFold (OpSpec.lintegral ν) (first t) (g₁ t) = V t)
+    (hsecond : ∀ t, wpFold (OpSpec.lintegral ν) (second t) (g₂ t) = V t) :
+    wpFold (OpSpec.lintegral ν) shared V ^ 2 ≤
+      wpFold (OpSpec.lintegral ν) shared fun t =>
+        wpFold (OpSpec.lintegral ν) (first t) fun y₁ =>
+          wpFold (OpSpec.lintegral ν) (second t) fun y₂ => g₁ t y₁ * g₂ t y₂ :=
+  (sq_wpFold_lintegral_le ν shared V).trans
+    (wpFold_mono (OpSpec.lintegral_mono ν) shared fun t => by
+      rw [sq]
+      nth_rewrite 1 [← hfirst t]
+      rw [← hsecond t]
+      exact wpFold_lintegral_mul_wpFold_lintegral_le ν _ _ _ _)
+
 /-! ## Two runs from one stopping point -/
 
 /-- **Two runs from one stopping point.** Under answer measures of total mass at most one, and
@@ -105,15 +136,17 @@ theorem sq_wpFold_lintegral_le_forkUntil [∀ a, IsSubprobabilityMeasure (ν a)]
     wpFold (OpSpec.lintegral ν) program S ^ 2 ≤
       wpFold (OpSpec.lintegral ν) (forkUntil program stop) fun forked =>
         S (output program forked.fst) * S (output program forked.snd) := by
+  have hrun : ∀ cursor : Cursor program,
+      wpFold (OpSpec.lintegral ν) (withPath cursor.residual)
+          (fun rest => S (output program (cursor.plug rest))) =
+        wpFold (OpSpec.lintegral ν) cursor.residual S := fun cursor => by
+    simp only [Cursor.output_plug, wpFold_withPath_output]
   rw [wpFold_forkUntil, ← wpFold_takeUntil_residual (OpSpec.lintegral ν) program stop S]
-  refine (sq_wpFold_lintegral_le ν _ _).trans
-    (wpFold_mono (OpSpec.lintegral_mono ν) _ fun cursor => ?_)
-  have hout : ∀ rest : Path cursor.residual,
-      output program (cursor.plug rest) = output cursor.residual rest :=
-    fun rest => Cursor.output_plug cursor rest
-  simp only [Path.Forked.fst, Path.Forked.snd, hout]
-  rw [sq, ← wpFold_withPath_output (OpSpec.lintegral ν) cursor.residual S]
-  exact wpFold_lintegral_mul_wpFold_lintegral_le ν _ _ _
+  let run (cursor : Cursor program) (rest : Path cursor.residual) :=
+    S (output program (cursor.plug rest))
+  exact sq_wpFold_lintegral_le_completions ν (takeUntil program stop)
+    (fun cursor => withPath cursor.residual) (fun cursor => withPath cursor.residual) run run
+    (fun cursor => wpFold (OpSpec.lintegral ν) cursor.residual S) hrun hrun
 
 /-! ## A rule chosen from the output -/
 
