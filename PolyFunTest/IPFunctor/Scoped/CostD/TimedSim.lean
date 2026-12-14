@@ -76,10 +76,31 @@ example : TimedSim (flipAnswer ∘ₗ Lens.id P) free free (Relation.Comp Eq Eq)
     (0 * 1) (0 + 0 • (0 : ℕ∞)) (probe id) (probe Bool.not) :=
   (TimedSim.refl (q := free) (probe id)).trans (flip id Bool.not (fun _ => rfl) 0)
 
-/-- An extra call cannot be justified by making it free, even if its answer is ignored. -/
-example : ¬ TimedSim (Lens.id P) free free Eq 1 0
-    (pure ()) (call () >>= fun _ => pure ()) := by
-  intro h
-  cases h
+private def repeatCall : ℕ → FreeM (Ticked P ℕ∞) Unit
+  | 0 => pure ()
+  | n + 1 => call () >>= fun _ => repeatCall n
+
+private theorem same_count {n m : ℕ} {a : ℕ∞}
+    (h : TimedSim (Lens.id P) free free Eq 1 a (repeatCall n) (repeatCall m)) : n = m := by
+  induction n generalizing m a with
+  | zero =>
+    cases m with
+    | zero => rfl
+    | succ m => rw [repeatCall, repeatCall] at h; cases h
+  | succ n ih =>
+    cases m with
+    | zero => rw [repeatCall, repeatCall] at h; cases h
+    | succ m =>
+      rw [repeatCall, repeatCall] at h
+      cases h with
+      | call _ _ hk _ => exact congrArg Nat.succ (ih (hk false))
+
+/-- Sharing a request can preserve a deterministic observation while breaking timed simulation.
+No allowance makes up for the missing call. -/
+example (a : ℕ∞) :
+    (erase (repeatCall 3)).liftM (P := P) (m := Id) (fun _ => true) =
+      (erase (repeatCall 2)).liftM (P := P) (m := Id) (fun _ => true) ∧
+    ¬ TimedSim (Lens.id P) free free Eq 1 a (repeatCall 3) (repeatCall 2) :=
+  ⟨rfl, fun h => (by decide : 3 ≠ (2 : ℕ)) (same_count h)⟩
 
 end PolyFunTest.TimedSim
