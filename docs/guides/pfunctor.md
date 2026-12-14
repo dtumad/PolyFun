@@ -376,3 +376,17 @@ The [Parliament walkthrough](../../Examples/Parliament/Docs/walkthrough.md) appl
 APIs to legal meeting inputs, finite prefixes with event labels, safety specifications,
 and the application's resumption semantics. Its writer-handler erasure proof instantiates
 `runChunk_natural` without changing the underlying application machine.
+
+## Testing a context
+
+A `TestPullback X A Y B` sends systems from `X` to `Y` and tests from `B` back to `A`.
+The translated test cannot inspect the system. Prove `Preserves` for the observation you
+use and `Admits` for the allowed tests. For instance, `Handler.Stateful.linkPullback`
+runs a client through the outer package. Hiding both final states gives the same answer
+computation as running the original client against the linked package.
+
+For a bound, supply a `WeightedPullback R A B`. Its weights form a lens from
+`bangW R (monomial Unit A)` to `monomial Unit B`. Each output test also carries a residual.
+If the inner step costs twice the input score plus three, taking five copies and adding
+one gives ten times the score plus sixteen. `WeightedPullback.bound_comp` proves this
+substitution law and `Sound.comp` transports the two inequalities.
