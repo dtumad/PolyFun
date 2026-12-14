@@ -73,6 +73,22 @@ theorem WithinCharge.run {h : Stateful (FreeM M) S E} {d : M.A → ω} {c : E.A 
     (hx : x.IsChargeBound c B s) (σ₀ : S) : (h.run x σ₀).IsChargeBound d B s :=
   hx.run_liftM h hh σ₀
 
+/-- Run a client through a stateful implementation between two fixed-budget stages.
+The setup result selects the implementation and initial state. The final stage can inspect
+the client result and the last state. Only the client's budget changes units. -/
+theorem runReduction_isChargeBound [CanonicallyOrderedAdd ω] {ν : Type*} [AddMonoid ν]
+    [Preorder ν] {σ α β : Type u} {c : E.A → ν} {d : M.A → ω} {B : ν} {A F : ω}
+    {setup : FreeM M σ} {x : FreeM E α} {h : σ → Stateful (FreeM M) S E}
+    {finish : σ → α × S → FreeM M β} (init : σ → S) (exchange : ν →+o ω)
+    (hs : setup.IsChargeBound d A) (hh : ∀ k, (h k).WithinCharge d (exchange ∘ c))
+    (hx : x.IsChargeBound c B) (hf : ∀ k r, (finish k r).IsChargeBound d F) :
+    (FreeM.bind setup fun k => FreeM.bind ((h k).run x (init k)) (finish k)).IsChargeBound
+      d (A + exchange B + F) := by
+  have hcost := hx.map exchange
+  rw [map_zero] at hcost
+  rw [add_assoc]
+  exact hs.bind fun k => ((hh k).run hcost (init k)).bind (hf k)
+
 end Stateful
 
 variable {S : Type u} {E : PFunctor.{uE, u}} {M : PFunctor.{uM, uMB}} {ω : Type w}
