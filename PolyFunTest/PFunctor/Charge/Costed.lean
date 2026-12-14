@@ -186,14 +186,29 @@ example {P Q : PFunctor.{0, 0}} {S : Type} (x : FreeM P Bool) (s : S)
     (fun _ _ => isChargeBound_pure _)
   simpa [FreeM.bind_pure] using! hb
 
-/-- The original reduction also runs within its budget with a trivial private state. -/
-example (x : FreeM Hash Bool) (q : ℕ) (hx : x.IsChargeBound (fun _ => 1) q) :
-    (FreeM.bind oneEachSide.setup fun k =>
-      FreeM.bind ((Stateful.lift (oneEachSide.handler k)).run x ()) fun r =>
-        oneEachSide.finish k r.1).IsChargeBound (fun _ => 1) (oneEachSide.bound q) :=
-  Stateful.runReduction_isChargeBound (h := fun k => Stateful.lift (oneEachSide.handler k))
-    (finish := fun k r => oneEachSide.finish k r.1) (fun _ => ()) oneEachSide.exchange
-    oneEachSide.setup_le (fun k => (oneEachSide.certificate k).lift) hx
-    (fun k r => oneEachSide.finish_le k r.1)
+private theorem discard_state {P Q : PFunctor.{0, 0}} {α β : Type}
+    (h : Handler (FreeM Q) P) (x : FreeM P α) (k : α → FreeM Q β) :
+    ((Stateful.lift h).run x () >>= fun r => k r.1) = (x.liftM h >>= k) := by
+  induction x using FreeM.rec with
+  | pure => rfl
+  | liftBind a f ih =>
+    rw [Stateful.run_liftBind]
+    change (((h a >>= fun v => pure (v, ())) >>= fun r =>
+      (Stateful.lift h).run (f r.1) r.2) >>= fun r => k r.1) =
+        ((h a >>= fun v => (f v).liftM h) >>= k)
+    simp only [LawfulMonad.bind_assoc, LawfulMonad.pure_bind, ih]
+
+/-- With trivial state the theorem recovers the bound for the original program itself. -/
+example {P Q : PFunctor.{0, 0}} {σ α β : Type} {c : P.A → ℕ} {d : Q.A → ℕ}
+    (r : CostedReduction P Q c d σ α β) {x : FreeM P α} {q : ℕ}
+    (hx : x.IsChargeBound c q) : (r.run x).IsChargeBound d (r.bound q) := by
+  have hb := Stateful.runReduction_isChargeBound (h := fun k => Stateful.lift (r.handler k))
+    (finish := fun k p => r.finish k p.1) (fun _ => ()) r.exchange r.setup_le
+    (fun k => (r.certificate k).lift) hx (fun k p => r.finish_le k p.1)
+  have he (k : σ) : FreeM.bind ((Stateful.lift (r.handler k)).run x ())
+      (fun p => r.finish k p.1) = FreeM.bind (x.liftM (r.handler k)) (r.finish k) :=
+    discard_state _ _ _
+  simp only [he] at hb
+  exact hb
 
 end PolyFunTest.ChargeCosted
