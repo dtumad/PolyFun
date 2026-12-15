@@ -5,6 +5,7 @@ Authors: Devon Tuma
 -/
 module
 
+public import PolyFun.Control.Monad.Hom
 public import PolyFun.Control.Monad.Support
 
 /-!
@@ -54,6 +55,17 @@ For the transformer instances:
 
 universe u v w
 
+/-- A monad morphism can only shrink support. Applying it to the attachment of `x`
+keeps the evidence that each result is a possible output of `x`. -/
+theorem MonadHom.support_subset {m : Type u → Type v} {n : Type u → Type w}
+    [Monad m] [LawfulMonad m] [MonadAttach m] [WeaklyLawfulMonadAttach m]
+    [Monad n] [LawfulMonad n] [MonadAttach n] [LawfulMonadAttach n]
+    (F : m →ᵐ n) {α : Type u} (x : m α) :
+    MonadAttach.support (F x) ⊆ MonadAttach.support x := by
+  intro a h
+  rw [← WeaklyLawfulMonadAttach.map_attach (x := x), F.mmap_map] at h
+  exact LawfulMonadAttach.canReturn_map_imp h
+
 namespace MonadAttach
 
 variable {m : Type u → Type v} {α β : Type u}
@@ -99,14 +111,14 @@ Evaluating that read at `false` gives the single output `false`. -/
 section Transport
 
 variable {m : Type u → Type v} {n : Type u → Type w} {α : Type u}
-variable [Monad m] [LawfulMonad m] [MonadAttach m] [LawfulMonadAttach m]
+variable [Monad m] [LawfulMonad m] [MonadAttach m] [WeaklyLawfulMonadAttach m]
 variable [Monad n] [LawfulMonad n] [MonadAttach n] [LawfulMonadAttach n]
 variable [MonadLiftT m n] [LawfulMonadLiftT m n]
 
 /-- Lifting cannot create possible outputs. The set form of core's
 `LawfulMonadAttach.canReturn_liftM_imp'`. -/
 theorem support_liftM_subset (x : m α) : support (liftM x : n α) ⊆ support x :=
-  fun _ h => LawfulMonadAttach.canReturn_liftM_imp' h
+  (MonadHom.ofLift m n).support_subset x
 
 /-- A demonic guarantee survives lifting: the lifted computation has no outputs the
 original did not have, so a property of all of the original's outputs holds of all of

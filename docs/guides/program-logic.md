@@ -260,8 +260,9 @@ transformer instances. For an API that expects a lift into Mathlib's powerset mo
 Over a lawful monad with exact support, `MonadAttach.toLawfulMonadLiftT` supplies the
 proof that this lift preserves `pure` and `bind`.
 
-For an arbitrary lawful monad lift between monads with lawful attachment,
-`MonadAttach.support_liftM_subset` gives inclusion in the source support. A proof that
+For a monad morphism `F : m →ᵐ n`, `F.support_subset x` gives
+`support (F x) ⊆ support x`. It needs weakly lawful attachment on the source and lawful
+attachment on the target. For a lawful lift use `MonadAttach.support_liftM_subset`. A proof that
 every source output satisfies a predicate therefore applies to the lifted computation.
 To transfer an existence claim in that direction, establish that the lift retains a
 witness. For a free program the all-responses fold into `SetM` retains every output,
