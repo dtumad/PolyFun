@@ -26,6 +26,11 @@ open PFunctor MonadAttach
 
 variable {P : PFunctor.{uA, uB}} {α : Type v}
 
+example {n : Type uB → Type v} [Monad n] [LawfulMonad n] [MonadAttach n]
+    [LawfulMonadAttach n] (s : (a : P.A) → n (P.B a)) {β : Type uB} (x : FreeM P β) :
+    support (x.liftM s) ⊆ support x :=
+  (FreeM.liftMHom s).support_subset x
+
 example : ExactMonadAttach (FreeM P) :=
   inferInstance
 

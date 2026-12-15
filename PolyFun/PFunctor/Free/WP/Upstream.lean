@@ -480,17 +480,15 @@ theorem allOutputs_liftM_of_wpFold {Φ : OpSpec Q Prop} (s : Handler n Q)
     exact h a k hk) x post hx
   rwa [toWPMonadDemonic_wp] at hle
 
-/-- The demonic fold at the *canonical* spec already implies the interpreted guarantee, for
-every handler: a postcondition that holds at every typed response holds at every output of the
-handled operation. The handler's type alone therefore validates the canonical spec. The theorem
-says nothing about which responses the handler can produce. -/
-theorem allOutputs_liftM_of_allOutputs (s : Handler n Q)
-    (x : FreeM Q α) (post : α → Prop) (hx : AllOutputs post x) :
-    AllOutputs post (x.liftM s) :=
-  allOutputs_liftM_of_wpFold s (fun _ _ hk b _ => hk b) x post
-    ((wpFold_demonic_iff_allOutputs x post).mpr hx)
-
 end SemanticSupport
+
+/-- Any property of all possible outputs survives interpretation by a handler.
+The handler may restrict the answers available at each operation. -/
+theorem allOutputs_liftM_of_allOutputs {Q : PFunctor.{uA, uB}} {n : Type uB → Type w}
+    [Monad n] [LawfulMonad n] [MonadAttach n] [LawfulMonadAttach n] {α : Type uB}
+    (s : Handler n Q) (x : FreeM Q α) (post : α → Prop) (hx : MonadAttach.AllOutputs post x) :
+    MonadAttach.AllOutputs post (x.liftM s) :=
+  fun a ha => hx a ((FreeM.liftMHom s).support_subset x ha)
 
 end FreeM
 
