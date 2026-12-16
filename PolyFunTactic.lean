@@ -77,6 +77,11 @@ def core (args : Array Syntax) (inv? : Option Term) (share : Bool) : TacticM (TS
   | none => `(tactic| vcgen (jp := $jp) -errorOnMissingSpec [$specs,*])
   | some t => `(tactic| vcgen (jp := $jp) -errorOnMissingSpec [$specs,*] invariants · $t)
 
+/-- Continue a demonic weakest precondition after a domain-specific support bridge. -/
+def supportVCs (args : Array Syntax) (inv? : Option Term) : TacticM Unit := do
+  let vc ← core args inv? true
+  evalTactic (← `(tactic| open scoped MonadAttach.DemonicSpec in $vc:tactic))
+
 /-- Generate conditions for a universal support statement, preserving shared continuations. -/
 def support (args : Array Syntax) (inv? : Option Term) : TacticM Unit := do
   evalTactic (← `(tactic| (
@@ -86,17 +91,25 @@ def support (args : Array Syntax) (inv? : Option Term) : TacticM Unit := do
       | rw [← MonadAttach.allOutputs_iff_forall_canReturn]
         refine (MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot).mp ?_
       | refine (MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot).mp ?_)))
-  let vc ← core args inv? true
-  evalTactic (← `(tactic| open scoped MonadAttach.DemonicSpec in $vc:tactic))
+  supportVCs args inv?
 
 /-- Check the same goal shapes as the core frontend. -/
 def applies : TacticM Bool := withMainContext do
-  return (← VCGen.inferProgType? (← instantiateMVars (← getMainTarget))).isSome
+  let target ← Meta.Sym.unfoldReducible (← instantiateMVars (← getMainTarget))
+  return (← VCGen.inferProgType? target).isSome
 
 /-- Generate and normalize the remaining core conditions. -/
 def generate (args : Array Syntax) (inv? : Option Term) (isTriple : Bool) :
     TacticM Unit := do
-  if isTriple then evalTactic (← core args inv? false) else support args inv?
+  if isTriple then
+    evalTactic (← core args inv? false)
+  else
+    -- Leave other judgments to downstream elaborators of this syntax.
+    let t := (← instantiateMVars (← getMainTarget)).consumeMData
+    unless t.isForall || t.isAppOf ``MonadAttach.AllOutputs ||
+        t.containsConst (· == ``MonadAttach.support) do
+      throwUnsupportedSyntax
+    support args inv?
   evalTactic (← `(tactic| all_goals simp -failIfUnchanged only [wp_norm]))
 
 /-- Apply a judgment bridge when necessary. -/

@@ -46,6 +46,14 @@ example (x : FreeM P Nat) (h : ∀ a ∈ support x, a < 8) :
   pvcgen
   grind
 
+open scoped PFunctor.FreeM.DemonicWP in
+/-- A reducible spelling of a support triple. -/
+abbrev Returns (x : FreeM P Nat) (p : Nat → Prop) :=
+  Std.WP.Triple x True p ()
+
+example (n : Nat) : Returns (pure n : FreeM P Nat) (· = n) := by
+  pvcgen
+
 section
 open scoped PFunctor.FreeM.DemonicWP
 
