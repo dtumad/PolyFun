@@ -320,7 +320,7 @@ Acknowledge core's experimental tactic at the call site with `set_option experim
 
 For a triple or a weakest precondition, `pvcgen` uses the interpretation in the statement.
 For `∀ a ∈ MonadAttach.support x, p a`, it proves the demonic weakest precondition with the
-opaque rules in scope and shares continuations with `+jp`. It normalizes the remaining conditions
+opaque rules and base instance in scope. It shares continuations with `+jp`. It normalizes the remaining conditions
 with `wp_norm`. Use `pvcgen?` to see the selected route, `support` or `triple`.
 
 Pass a specification with `pvcgen [h]`, a loop invariant with `pvcgen inv I` or an intermediate

@@ -130,3 +130,12 @@ example (p : FreeM P Nat) (h : ∀ n ∈ support p, n ≤ 8) :
   pvcgen?
   rename_i ha
   exact Nat.succ_le_succ (h a ha)
+
+example {α β : Type}
+    (ob : OptionT (FreeM P) β) (oc : β → OptionT (FreeM P) α)
+    (q : β → Prop) (p : α → Prop)
+    (hb : ∀ o ∈ support ob.run, ∃ b, o = some b ∧ q b)
+    (hc : ∀ b, q b → ∀ o ∈ support (oc b).run, ∃ a, o = some a ∧ p a) :
+    ∀ o ∈ support (ob >>= oc).run, ∃ a, o = some a ∧ p a := by
+  pvcgen
+  all_goals grind
