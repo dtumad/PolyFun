@@ -29,7 +29,7 @@ namespace MonadAttach.DemonicSpec
 variable {m : Type u → Type v} [Monad m] [LawfulMonad m] [MonadAttach m] [LawfulMonadAttach m]
   {α ε : Type u}
 
-local instance : WPMonad m Prop EStack⟨⟩ := toWPMonadDemonic
+attribute [local instance] MonadAttach.toWPMonadDemonic
 
 /-- Every possible return value of the base computation satisfies the postcondition. -/
 theorem ofSupport (x : m α) (post : α → Prop) {epost : EStack⟨⟩} :

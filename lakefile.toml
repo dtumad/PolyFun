@@ -7,7 +7,7 @@ defaultTargets = ["PolyFun"]
 # reuse `batteries/runLinter` rather than shipping a local runner.
 lintDriver = "batteries/runLinter"
 lintDriverArgs = [
-  "PolyFun", "ToCslib",
+  "PolyFun", "PolyFunTactic", "ToCslib",
   "Examples.Tutorials.Requests", "Examples.Tutorials.Machines",
   "Examples.Tutorials.IndexedPrograms", "Examples.Tutorials.InteractionTrees",
   "Examples.Tutorials.ParallelReports", "Examples.Tutorials.VersionedRequests",
@@ -97,3 +97,7 @@ globs = ["PolyFunAxiomSweepTestFixtures.+"]
 [[lean_exe]]
 name = "polyfun-parliament"
 root = "PolyFunParliamentMain"
+
+# Explicit downstream import, independent of the PolyFun umbrella.
+[[lean_lib]]
+name = "PolyFunTactic"

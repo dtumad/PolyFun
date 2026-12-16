@@ -313,6 +313,22 @@ For `x >>= f`, the base rule gives the continuation a value `a` and a hypothesis
 successes and keep the error value. See the [examples](../../PolyFunTest/Do/DemonicSpec.lean)
 for proofs that end in `grind`. Leave this scope closed to diagnose missing specifications.
 
+### Generating conditions for programs and their outputs
+
+`import PolyFunTactic` adds `pvcgen`. This optional library depends on PolyFun.
+Acknowledge core's experimental tactic at the call site with `set_option experimental.vcgen true`.
+
+For a triple or a weakest precondition, `pvcgen` uses the interpretation in the statement.
+For `∀ a ∈ MonadAttach.support x, p a`, it proves the demonic weakest precondition with the
+opaque rules in scope and shares continuations with `+jp`. It normalizes the remaining conditions
+with `wp_norm`. Use `pvcgen?` to see the selected route, `support` or `triple`.
+
+Pass a specification with `pvcgen [h]`, a loop invariant with `pvcgen inv I` or an intermediate
+postcondition with `pvcgen using mid`. Finish the resulting conditions with ordinary tactics.
+The [examples](../../PolyFunTest/Do/Pvcgen.lean) include two interpretations of the same
+resumption transported from interaction trees. For a run of a transformer, rewrite the
+weakest precondition with `StateT.wp_run_eq` or `ReaderT.wp_run_eq` to expose its initial state.
+
 ## Normalizing verification conditions
 
 `vcgen` leaves its verification conditions in the assertion vocabulary of core's `Std.WP`. That
@@ -457,7 +473,8 @@ PolyFun does not choose it.
    registered with `attribute [local spec]`.
 4. **`vcgen` in tests only.** Core marks `vcgen` as experimental: each call prints a warning unless
    `set_option experimental.vcgen true` acknowledges that status. No proof in the libraries calls
-   `vcgen` or the deprecated `mvcgen`. The calls are in `PolyFunTest/`, whose modules set the
+   `vcgen` or the deprecated `mvcgen`. The opt-in elaborator quotes `vcgen` without enabling it.
+   The calls are in `PolyFunTest/`, whose modules set the
    option, and `PolyFunTest/Do/Algebra.lean` pins the warning itself with `#guard_msgs`.
 
 `scripts/check-modules.sh` checks rules 2 and 4. It reads every import modifier, and it ignores

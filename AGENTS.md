@@ -139,6 +139,7 @@ replaceable downstream:
    construction it is stated against. `specAllowlist` (`PolyFunTest/Policy/WP/Check.lean`) lists
    the global rules.
 4. Only tests under `PolyFunTest/` call `vcgen` or `mvcgen`, or set `experimental.vcgen`.
+   The opt-in `PolyFunTactic` elaborator may quote `vcgen` for the caller.
 
 `scripts/check-modules.sh` checks rules 2 and 4. `PolyFunTest/Policy/WP.lean` checks rules 1 and 3
 on the elaborated environment. See
