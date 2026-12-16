@@ -52,7 +52,7 @@ public section
 open MeasureTheory
 open scoped ENNReal
 
-universe uA uB v
+universe uA uB v w
 
 namespace PFunctor
 
@@ -191,15 +191,25 @@ theorem wpFold_lintegral_plug_add (ctx : Context P α) (r r' : FreeM P α) (post
   rw [wpFold_lintegral_plug, wpFold_lintegral_plug]
   ring
 
+/-- A local increase of at most `δ` contributes at most the reach of the hole times `δ`.
+This also applies to infinite integrals. -/
+theorem wpFold_lintegral_plug_le_add_of_le_add (ctx : Context P α) {r r' : FreeM P α}
+    {post : α → ℝ≥0∞} {δ : ℝ≥0∞}
+    (h : wpFold (OpSpec.lintegral ν) r post ≤ wpFold (OpSpec.lintegral ν) r' post + δ) :
+    wpFold (OpSpec.lintegral ν) (Context.plug ctx r) post ≤
+      wpFold (OpSpec.lintegral ν) (Context.plug ctx r') post + Context.reach ν ctx * δ := by
+  rw [wpFold_lintegral_plug, wpFold_lintegral_plug,
+    add_right_comm (Context.reach ν ctx * wpFold _ r' post), ← mul_add]
+  exact add_le_add_left (mul_le_mul_right h _) _
+
 /-- Two programs that differ only below a hole have integrals that differ by at most the reach
 of the hole times the integral there. -/
 theorem wpFold_lintegral_plug_le_add (ctx : Context P α) (r r' : FreeM P α)
     (post : α → ℝ≥0∞) :
     wpFold (OpSpec.lintegral ν) (Context.plug ctx r) post ≤
       wpFold (OpSpec.lintegral ν) (Context.plug ctx r') post +
-        Context.reach ν ctx * wpFold (OpSpec.lintegral ν) r post := by
-  rw [← wpFold_lintegral_plug_add]
-  exact le_self_add
+        Context.reach ν ctx * wpFold (OpSpec.lintegral ν) r post :=
+  wpFold_lintegral_plug_le_add_of_le_add ν ctx le_add_self
 
 /-- The integral of a program, split at a cursor: the reach of the cursor times the integral of
 its residual, plus the integral over the runs that leave the cursor's context. -/
@@ -212,6 +222,21 @@ theorem Cursor.Spine.wpFold_lintegral_eq {program residual : FreeM P α}
     Context.wpFold_lintegral]
 
 end Plug
+
+/-- After interpreting requests, the reach is computed with the answer measures of the
+handler. The bound at the hole can be proved directly on the interpreted programs. -/
+theorem wpFold_lintegral_liftM_plug_le_add {Q : PFunctor.{v, w}} {X : Type uB}
+    [∀ a, MeasurableSpace (Q.B a)] [∀ a, DiscreteMeasurableSpace (Q.B a)]
+    [∀ a, DecidableEq (P.B a)] [∀ a, DiscreteMeasurableSpace (P.B a)]
+    (μ : (a : Q.A) → Measure (Q.B a)) (handler : (a : P.A) → FreeM Q (P.B a))
+    (ctx : Context P X) {r r' : FreeM P X} {post : X → ℝ≥0∞} {δ : ℝ≥0∞}
+    (h : wpFold (OpSpec.lintegral μ) (r.liftM handler) post ≤
+      wpFold (OpSpec.lintegral μ) (r'.liftM handler) post + δ) :
+    wpFold (OpSpec.lintegral μ) ((Context.plug ctx r).liftM handler) post ≤
+      wpFold (OpSpec.lintegral μ) ((Context.plug ctx r').liftM handler) post +
+        Context.reach (fun a => measureFold μ (handler a)) ctx * δ := by
+  simp only [wpFold_liftM, OpSpec.lintegral_pullback] at h ⊢
+  exact wpFold_lintegral_plug_le_add_of_le_add _ ctx h
 
 end FreeM
 

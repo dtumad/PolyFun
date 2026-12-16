@@ -212,6 +212,18 @@ theorem wpFold_eq_wpFold_withHole (Φ : OpSpec P l) (ctx : Context P α) (post :
   rw [withHole, FreeM.wpFold_plug, wpFold_map]
   rfl
 
+/-- Interpret a plugged program by running the context and continuing at the hole.
+The handler can skip the hole or reach it along several paths. -/
+theorem liftM_plug {m : Type uB → Type w} [Monad m] [LawfulMonad m] {X : Type uB}
+    (handler : (a : P.A) → m (P.B a)) (ctx : Context P X) (r : FreeM P X) :
+    (plug ctx r).liftM handler =
+      (withHole ctx).liftM handler >>= fun o => o.elim (r.liftM handler) Pure.pure := by
+  rw [plug_eq_withHole_bind]
+  refine (FreeM.liftM_bind handler (withHole ctx) (fun o => o.elim r pure)).trans ?_
+  congr 1
+  funext o
+  cases o <;> rfl
+
 end Context
 
 end PFunctor.FreeM

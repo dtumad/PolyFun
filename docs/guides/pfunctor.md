@@ -448,6 +448,12 @@ the `apply` lemmas, `Context.toContext_toSpine` and `Cursor.Spine.cast_rfl`.
 `Cursor.plug` is another operation. It extends a path of the residual to a path of the
 program.
 
+After interpreting requests with a lawful monad, `Context.liftM_plug` runs the open
+context and continues with the interpreted residual at each `none`. A handler may
+reach the hole more than once. For a free handler with discrete answers,
+`wpFold_lintegral_liftM_plug_le_add` bounds the increase in the whole integral by
+the local increase bound times the reach under the handler's answer measures.
+
 A context reads as a function on values. `Context.wpFold Φ ctx post` is the value at the root as
 a function of the value at the hole, for the fold of a specification `Φ`, and the fold of a
 plugged program is that function at the fold of the program at the hole (`wpFold_plug`,

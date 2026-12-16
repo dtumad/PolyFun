@@ -127,4 +127,35 @@ example : Context.reach (diracOf .one false) spine.toContext = 0 := by
 example : Context.reach (diracOf .two true) spine.toContext = 0 := by
   simp [reach_spine, diracOf, pick, Measure.dirac_apply' _ MeasurableSpace.measurableSet_top]
 
+/-! ## Replacement after interpretation -/
+
+/-- The handler follows the hole twice and takes the branch returning 200 once. -/
+def repeatOne : (a : I.A) → List (I.B a)
+  | true => [.one, .two, .one]
+  | false => [true]
+
+example (r : FreeM I ℕ) :
+    (Context.plug spine.toContext r).liftM repeatOne =
+      r.liftM repeatOne ++ 200 :: r.liftM repeatOne := by
+  rw [Context.liftM_plug]
+  change [none, some 200, none].flatMap (fun o => o.elim (r.liftM repeatOne) pure) = _
+  simp
+
+local instance : MeasurableSpace (I.B true) := ⊤
+
+/-- If the handler cannot return the first answer of the cursor, changing the residual
+has no effect, even when the replacement has infinite weight. -/
+example {Q : PFunctor.{0, 0}} [∀ a, MeasurableSpace (Q.B a)]
+    [∀ a, DiscreteMeasurableSpace (Q.B a)] (μ : (a : Q.A) → Measure (Q.B a))
+    (h : (a : I.A) → FreeM Q (I.B a)) (miss : measureFold μ (h true) {Three.one} = 0)
+    (r s : FreeM I ℕ) (post : ℕ → ENNReal) :
+    wpFold (OpSpec.lintegral μ) ((Context.plug spine.toContext r).liftM h) post =
+      wpFold (OpSpec.lintegral μ) ((Context.plug spine.toContext s).liftM h) post := by
+  have le (x y : FreeM I ℕ) :
+      wpFold (OpSpec.lintegral μ) ((Context.plug spine.toContext x).liftM h) post ≤
+        wpFold (OpSpec.lintegral μ) ((Context.plug spine.toContext y).liftM h) post := by
+    simpa [reach_spine, miss] using wpFold_lintegral_liftM_plug_le_add μ h spine.toContext
+      (r := x) (r' := y) (post := post) (δ := ⊤) (by simp)
+  exact le_antisymm (le r s) (le s r)
+
 end PFunctor.FreeM.ContextFoldExamples
