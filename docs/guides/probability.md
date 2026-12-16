@@ -285,6 +285,11 @@ relates kernel comparison to function factorization for deterministic experiment
   (`Path.Forked.exists_trace_eq_of_diverges`), and a path stops before call `n` of an operation
   exactly when it holds more than `n` calls of it
   (`Path.head?_residual_cut_atCall_ne_none_iff`).
+  The [biased example](../../PolyFunTest/PFunctor/FreeForkStopping.lean) stops after one
+  or two flips according to the first bit. With answer masses `2/3` and `1/3`, the two
+  answers differ with probability `4/9`. Both runs return the same value. At the stopped
+  request, `markedPairEquiv` describes diverging completions by two ordered marks and
+  one selected path beneath each.
 - **The expectation readings**
   ([`Free/Measure/WP`](../../PolyFun/PFunctor/Free/Measure/WP.lean)).
   `expectationWPMonad ν` is the weakest-precondition interpretation of `expectationAlgebra ν`, in
