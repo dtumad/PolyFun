@@ -20,11 +20,23 @@ Triples use the interpretation supplied by the caller, including ones transporte
 
 public section
 
-open Std.WP PFunctor MonadAttach
+open PFunctor MonadAttach
 
 set_option experimental.vcgen true
 
 variable {P : PFunctor.{0, 0}}
+
+-- The caller need not open the core assertion instances to share continuations.
+example (c : Nat → Bool) (x : Nat) :
+    ∀ y ∈ support (do
+      let mut s := x
+      if c 0 then s := s + 1
+      if c 1 then s := s + 2
+      return s : FreeM P Nat), x ≤ y := by
+  pvcgen
+  grind
+
+open Std.WP
 
 example (x : FreeM P Nat) (h : ∀ a ∈ support x, a < 8) :
     ∀ b ∈ support (do let a ← x; pure (a + 1) : FreeM P Nat), b ≤ 8 := by
@@ -109,3 +121,12 @@ example :
   let _ := ITree.wpMonadTotal (OpSpec.demonic P) OpSpec.demonic_mono
   rw [Triple.iff, ITree.wpMonadTotal_wp]
   simp
+
+/-- info: Try this:
+  [apply] pvcgen support -/
+#guard_msgs in
+example (p : FreeM P Nat) (h : ∀ n ∈ support p, n ≤ 8) :
+    ∀ n ∈ support (do let a ← p; pure (a + 1) : FreeM P Nat), n ≤ 9 := by
+  pvcgen?
+  rename_i ha
+  exact Nat.succ_le_succ (h a ha)

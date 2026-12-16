@@ -80,7 +80,7 @@ def core (args : Array Syntax) (inv? : Option Term) (share : Bool) : TacticM (TS
 /-- Continue a demonic weakest precondition after a domain-specific support bridge. -/
 def supportVCs (args : Array Syntax) (inv? : Option Term) : TacticM Unit := do
   let vc ← core args inv? true
-  evalTactic (← `(tactic| open scoped MonadAttach.DemonicSpec in $vc:tactic))
+  evalTactic (← `(tactic| open scoped Std.WP MonadAttach.DemonicSpec in $vc:tactic))
 
 /-- Generate conditions for a universal support statement, preserving shared continuations. -/
 def support (args : Array Syntax) (inv? : Option Term) : TacticM Unit := do
