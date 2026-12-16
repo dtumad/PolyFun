@@ -32,6 +32,9 @@ This file defines two operations on open processes that the concrete
   interleaving on either side (`mapHom_interleaveRouted`,
   `interleaveRouted_mapHom_left`, `interleaveRouted_mapHom_right`).
 
+For plain interleavings, `simp only [interleave_nf]` moves boundary maps and
+component maps onto the injections and maps the scheduler node.
+
 Routes are arbitrary functions of a state and a completed path; nothing here
 inspects boundary traffic. A communicating composition supplies routes that
 deliver the packets emitted along the path, while the composition laws of
@@ -650,6 +653,11 @@ theorem interleave_mapHom_right {Δ₁ Δ₂ Δ₂' Δ : PortBoundary}
   cases p₂ with | mk Proc₂ step₂ stepSampler₂ =>
   simp only [mapHom, interleave]
   exact ext_of_step_eq (eq_of_heq (heq_step_of_processOver_eq hproc)) HEq.rfl
+
+-- Process the outer boundary first to keep compositions left-associated in wire laws.
+attribute [interleave_nf ↓] mapBoundary_interleave
+attribute [interleave_nf] mapBoundary_eq_mapHom mapHom_interleave
+  interleave_mapHom_left interleave_mapHom_right
 
 end OpenProcess
 

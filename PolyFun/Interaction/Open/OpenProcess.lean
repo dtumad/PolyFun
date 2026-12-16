@@ -92,6 +92,10 @@ public section
 
 universe u v v₁ v₂ v₃ w w'
 
+/-- Normalize boundary maps around plain interleavings into maps on the component
+injections and the scheduler. The equations are registered in `OpenProcessInterleave`. -/
+register_simp_attr interleave_nf
+
 namespace Interaction
 open PFunctor.FreeM.Displayed (Decoration)
 namespace Open

@@ -436,9 +436,7 @@ theorem openTheory_wire_comm_activation_equiv
             (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom W₂)
           (OpenProcess.mapBoundary (PortBoundary.Equiv.tensorComm Δ₁ Γ).toHom W₁))) := by
   simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave]
-  simp only [OpenProcess.mapBoundary_eq_mapHom]
-  rw [OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right]
+  simp only [interleave_nf]
   exact interleave_comm_activationEquiv W₁ W₂ schedulerSampler schedulerSampler
     (preservesActivation_wireLeft Δ₁ Γ Δ₂) (preservesActivation_wireRight Δ₁ Γ Δ₂)
     (((preservesActivation_map _).comp (preservesActivation_wireLeft _ _ _)).comp
@@ -591,9 +589,7 @@ theorem openTheory_plug_eq_wire_activation_equiv
               (PortBoundary.Equiv.tensorEmptyRight
               (PortBoundary.swap Δ)).symm.toHom K))) := by
   simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave]
-  simp only [OpenProcess.mapBoundary_eq_mapHom]
-  rw [OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right]
+  simp only [interleave_nf]
   exact interleave_rehome_activationEquiv W K schedulerSampler schedulerSampler
     (preservesActivation_close Δ) (preservesActivation_close _)
     (((preservesActivation_map _).comp (preservesActivation_wireLeft _ _ _)).comp

@@ -374,6 +374,13 @@ system to its observed distribution. The contract should survive changes in
 module exposure and instance elaboration without asking VCVio to unfold
 PolyFun internals.
 
+For plain process interleavings, import
+[`OpenProcessInterleave`](../../PolyFun/Interaction/Open/OpenProcessInterleave.lean)
+and unfold the model with `simp only [openTheory]`. Then `simp only [interleave_nf]`
+moves maps onto the injections and scheduler node. The outer boundary map
+composes first, so the wire laws apply directly. Scheduler fairness and
+transport remain separate hypotheses.
+
 The program-logic seam follows the same rule. VCVio presents its expectation reading as an
 `MAlgOrdered (OracleComp spec) ℝ≥0∞`, and everything it needs from core's
 weakest-precondition framework is a named PolyFun export rather than an unfolding:

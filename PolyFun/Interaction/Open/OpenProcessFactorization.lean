@@ -123,8 +123,7 @@ theorem openTheory_plug_par_left_activation_equiv
             (OpenProcess.mapBoundary
               (PortBoundary.Equiv.tensorEmptyRight Δ₂).symm.toHom W₂)))) := by
   simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
-    OpenProcess.interleave_mapHom_right]
+  simp only [interleave_nf]
   have hK : OpenNodeContext.PreservesActivation
       ((OpenNodeContext.map.{u, w} Party
         (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₁)).toHom).comp
@@ -183,7 +182,7 @@ theorem openTheory_plug_wire_left_activation_equiv
           (OpenProcess.mapBoundary
             (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom W₂))) := by
   simp only [openTheory]
-  rw [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_right]
+  simp only [interleave_nf]
   have hK : OpenNodeContext.PreservesActivation
       (OpenNodeContext.wireLeft.{u, w} Party (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)
         (PortBoundary.swap Γ)) :=
@@ -232,9 +231,7 @@ theorem openTheory_plug_par_right_activation_equiv
             (OpenProcess.mapBoundary
               (PortBoundary.Equiv.tensorEmptyRight Δ₁).symm.toHom W₁)))) := by
   simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave]
-  simp only [OpenProcess.mapBoundary_eq_mapHom]
-  rw [OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right]
+  simp only [interleave_nf]
   have hK : OpenNodeContext.PreservesActivation
       (((OpenNodeContext.map.{u, w} Party
         (PortBoundary.Equiv.tensorEmptyRight (PortBoundary.swap Δ₂)).toHom).comp
@@ -299,8 +296,7 @@ theorem openTheory_plug_wire_right_activation_equiv
                 (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom K)
             W₁))) := by
   simp only [openTheory]
-  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
-    OpenProcess.interleave_mapHom_left]
+  simp only [interleave_nf]
   have hK : OpenNodeContext.PreservesActivation
       (((OpenNodeContext.map.{u, w} Party
         (PortBoundary.Equiv.tensorComm (PortBoundary.swap Δ₂) Γ).toHom).comp

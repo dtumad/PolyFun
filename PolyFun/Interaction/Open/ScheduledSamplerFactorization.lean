@@ -269,6 +269,10 @@ theorem samplePath_interleave_assoc_right {m : Type w → Type w'}
 
 section ScheduledLaws
 
+attribute [local interleave_nf] ScheduledOpenProcess.process_interleave
+  ScheduledOpenProcess.process_mapBoundary ScheduledOpenProcess.mass_interleave
+  ScheduledOpenProcess.mass_mapBoundary
+
 variable (Party : Type u) (m : Type w → Type w') [Monad m] [LawfulMonad m]
   (scheduler : BinaryScheduler m) (R : MonadRelFamily m)
 
@@ -281,7 +285,7 @@ theorem scheduledOpenTheory_plug_comm_sampler_equiv (coherent : scheduler.IsCohe
     OpenProcessSamplerEquiv R
       ((scheduledOpenTheory Party m scheduler).plug W K).process
       ((scheduledOpenTheory Party m scheduler).plug K W).process := by
-  simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave]
+  simp only [scheduledOpenTheory, interleave_nf]
   exact interleave_comm_samplerEquiv R W.process K.process _ _
     (isInternalNode_schedulerNode Party _) (isInternalNode_schedulerNode Party _)
     (coherent.flip_rel _ _)
@@ -307,11 +311,7 @@ theorem scheduledOpenTheory_plug_par_left_sampler_equiv (coherent : scheduler.Is
             K
             ((scheduledOpenTheory Party m scheduler).map
               (PortBoundary.Equiv.tensorEmptyRight Δ₂).symm.toHom W₂)))).process := by
-  simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave,
-    ScheduledOpenProcess.process_mapBoundary, ScheduledOpenProcess.mass_interleave,
-    ScheduledOpenProcess.mass_mapBoundary]
-  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
-    OpenProcess.interleave_mapHom_right]
+  simp only [scheduledOpenTheory, interleave_nf]
   exact interleave_factorLeft_samplerEquiv R W₁.process W₂.process K.process _ _ _ _
     (close_comp_inlTensor Party Δ₁ Δ₂)
     ((close_comp_inrTensor Party Δ₁ Δ₂).trans
@@ -345,10 +345,7 @@ theorem scheduledOpenTheory_plug_wire_left_sampler_equiv (coherent : scheduler.I
           K
           ((scheduledOpenTheory Party m scheduler).map
             (PortBoundary.Equiv.tensorComm (PortBoundary.swap Γ) Δ₂).toHom W₂))).process := by
-  simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave,
-    ScheduledOpenProcess.process_mapBoundary, ScheduledOpenProcess.mass_interleave,
-    ScheduledOpenProcess.mass_mapBoundary]
-  rw [OpenProcess.mapBoundary_eq_mapHom, OpenProcess.interleave_mapHom_right]
+  simp only [scheduledOpenTheory, interleave_nf]
   exact interleave_factorLeft_samplerEquiv R W₁.process W₂.process K.process _ _ _ _
     (close_comp_wireLeft Party Δ₁ Γ Δ₂)
     ((close_comp_wireRight Party Δ₁ Γ Δ₂).trans
@@ -383,12 +380,7 @@ theorem scheduledOpenTheory_plug_par_right_sampler_equiv (coherent : scheduler.I
                 (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom K)
             ((scheduledOpenTheory Party m scheduler).map
               (PortBoundary.Equiv.tensorEmptyRight Δ₁).symm.toHom W₁)))).process := by
-  simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave,
-    ScheduledOpenProcess.process_mapBoundary, ScheduledOpenProcess.mass_interleave,
-    ScheduledOpenProcess.mass_mapBoundary]
-  rw [OpenProcess.mapBoundary_interleave]
-  simp only [OpenProcess.mapBoundary_eq_mapHom]
-  rw [OpenProcess.interleave_mapHom_left, OpenProcess.interleave_mapHom_right]
+  simp only [scheduledOpenTheory, interleave_nf]
   exact interleave_factorRight_samplerEquiv R W₁.process W₂.process K.process _ _ _ _
     ((close_comp_inlTensor Party Δ₁ Δ₂).trans
       (close_comp_map_comp_wireRight_comp_map Party (Δ₁ := PortBoundary.swap Δ₂)
@@ -426,11 +418,7 @@ theorem scheduledOpenTheory_plug_wire_right_sampler_equiv (coherent : scheduler.
               (PortBoundary.Equiv.tensorComm
                 (PortBoundary.swap Δ₁) (PortBoundary.swap Δ₂)).toHom K)
             W₁))).process := by
-  simp only [scheduledOpenTheory, ScheduledOpenProcess.process_interleave,
-    ScheduledOpenProcess.process_mapBoundary, ScheduledOpenProcess.mass_interleave,
-    ScheduledOpenProcess.mass_mapBoundary]
-  rw [OpenProcess.mapBoundary_interleave, OpenProcess.mapBoundary_eq_mapHom,
-    OpenProcess.interleave_mapHom_left]
+  simp only [scheduledOpenTheory, interleave_nf]
   exact interleave_factorRight_samplerEquiv R W₁.process W₂.process K.process _ _ _ _
     ((close_comp_wireLeft Party Δ₁ Γ Δ₂).trans
       (close_comp_map_comp_wireRight Party (Δ₁ := PortBoundary.swap Δ₂)
