@@ -71,8 +71,7 @@ open scoped PFunctor.FreeM.DemonicWP
 
 example (x : FreeM P Nat) (h : ⦃ True ⦄ x ⦃ fun a => a ≤ 3 ⦄) :
     ⦃ True ⦄ (do let a ← x; pure (a + 1) : FreeM P Nat) ⦃ fun r => r ≤ 5 ⦄ := by
-  pvcgen [h]
-  grind
+  pvcgen -jp [h] with finish
 
 example (x : FreeM P Nat) (h : ⦃ True ⦄ x ⦃ fun a => a ≤ 3 ⦄) :
     ⦃ True ⦄ (x >>= fun a => pure (a + 1)) ⦃ fun r => r ≤ 5 ⦄ := by
@@ -82,7 +81,7 @@ example (x : FreeM P Nat) (h : ⦃ True ⦄ x ⦃ fun a => a ≤ 3 ⦄) :
 example (xs : List Nat) :
     ⦃ True ⦄ (xs.foldlM (fun n x => pure (n + x)) 0 : FreeM P Nat)
       ⦃ fun r => r = xs.sum ⦄ := by
-  pvcgen inv (fun pref _ n => n = pref.sum)
+  pvcgen invariants · (fun pref _ n => n = pref.sum)
   all_goals grind
 
 end
@@ -123,13 +122,23 @@ example :
   simp
 
 /-- info: Try this:
-  [apply] pvcgen support -/
+  [apply] (
+    refine MonadAttach.forall_support_of_wp _ _ ?_
+    open scoped Std.WP MonadAttach.DemonicSpec MonadAttach.DemonicWP in vcgen +jp -errorOnMissingSpec) -/
 #guard_msgs in
 example (p : FreeM P Nat) (h : ∀ n ∈ support p, n ≤ 8) :
     ∀ n ∈ support (do let a ← p; pure (a + 1) : FreeM P Nat), n ≤ 9 := by
   pvcgen?
   rename_i ha
   exact Nat.succ_le_succ (h a ha)
+
+-- The suggestion above must also elaborate when pasted into a proof.
+example (p : FreeM P Nat) (h : ∀ n ∈ support p, n ≤ 8) :
+    ∀ n ∈ support (do let a ← p; pure (a + 1) : FreeM P Nat), n ≤ 9 := by
+  refine MonadAttach.forall_support_of_wp _ _ ?_
+  open scoped Std.WP MonadAttach.DemonicSpec MonadAttach.DemonicWP in
+    vcgen +jp -errorOnMissingSpec
+  grind
 
 example {α β : Type}
     (ob : OptionT (FreeM P) β) (oc : β → OptionT (FreeM P) α)

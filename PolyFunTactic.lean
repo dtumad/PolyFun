@@ -26,103 +26,108 @@ public meta section
 
 open Lean Elab Tactic
 
-/-- Downstream libraries can add routes for their own judgments. -/
-declare_syntax_cat pvcgenRoute (behavior := both)
-/-- Use the demonic interpretation of all possible outputs. -/
-syntax &"support" : pvcgenRoute
-/-- Use the interpretation of the given weakest precondition or triple. -/
-syntax &"triple" : pvcgenRoute
+/-- Choose between generating conditions and showing the script used to generate them. -/
+syntax pvcgenHead := "pvcgen" <|> "pvcgen?"
 
-/-- Spec and simplification arguments in core syntax. -/
-syntax pvcgenArgs := " [" withoutPosition((Lean.Parser.Tactic.simpStar <|>
-  Lean.Parser.Tactic.simpErase <|> Lean.Parser.Tactic.simpLemma),*,?) "]"
+/-- Select the judgment explicitly when its head is hidden. -/
+syntax pvcgenRoute := &"support" <|> &"triple" <|> &"lower"
 
-/-- Generate verification conditions for a triple, a weakest precondition or all possible
-outputs. Use `pvcgen [h]` for a local specification, `pvcgen inv I` for a loop invariant,
-and `pvcgen using mid` for a bind with intermediate assertion `mid`. The optional route
-`triple` or `support` selects the input judgment. `pvcgen?` suggests that route. -/
-syntax (name := pvcgen) "pvcgen" (ppSpace pvcgenRoute)? (pvcgenArgs)?
-  (ppSpace &"inv" ppSpace term)? : tactic
-@[inherit_doc pvcgen, tactic_alt pvcgen]
-syntax (name := pvcgenUsing) "pvcgen" (pvcgenArgs)? " using " term : tactic
-@[inherit_doc pvcgen, tactic_alt pvcgen]
-syntax (name := pvcgenQuestion) "pvcgen?" (pvcgenArgs)? : tactic
+open Lean.Parser.Tactic in
+/-- Generate conditions for a triple, weakest precondition, output predicate
+or event bound. Arguments after the route have the meaning they have in core. Use
+`pvcgen?` to show the ordinary tactic script, including any change of judgment. -/
+syntax (name := pvcgen) pvcgenHead (ppSpace pvcgenRoute)? optConfig
+  (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
+  (&" until " term)?
+  (&" frames " withPosition((colGe frameAlt)+))?
+  (invariantAlts)?
+  (colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?
+  (&" with " vcgenDischarge)? : tactic
+
+open Lean.Parser.Tactic in
+@[inherit_doc «pvcgen», tactic_alt «pvcgen»]
+syntax (name := pvcgenInv) "pvcgen" (ppSpace pvcgenRoute)?
+  (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
+  " inv " term : tactic
+
+open Lean.Parser.Tactic in
+@[inherit_doc «pvcgen», tactic_alt «pvcgen»]
+syntax (name := pvcgenUsing) "pvcgen"
+  (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
+  " using " term : tactic
+
+macro_rules
+  | `(tactic| pvcgen $[$r:pvcgenRoute]? $[[$hs,*]]? inv $i) =>
+    `(tactic| pvcgen $[$r:pvcgenRoute]? $[[$hs,*]]? invariants · $i)
+  | `(tactic| pvcgen $[[$hs,*]]? using $mid) =>
+    `(tactic| refine Std.WP.Triple.bind _ _ $mid ?_ ?_ <;> pvcgen $[[$hs,*]]?)
 
 namespace PolyFun.Pvcgen
 
-/-- The lemmas, erasures and local hypotheses written in an optional argument list. -/
-def arguments (stx : Syntax) : Array Syntax :=
-  if stx.isNone then #[] else stx[0][1].getSepArgs
-
-/-- Build a core call without re-elaborating its specification arguments. -/
-def core (args : Array Syntax) (inv? : Option Term) (share : Bool) : TacticM (TSyntax `tactic) := do
-  let specs : Syntax.TSepArray [``Lean.Parser.Tactic.simpStar, ``Lean.Parser.Tactic.simpErase,
-    ``Lean.Parser.Tactic.simpLemma] "," := .ofElems (args.map (⟨·⟩))
-  let jp := if share then mkIdent `true else mkIdent `false
-  match inv? with
-  | none => `(tactic| vcgen (jp := $jp) -errorOnMissingSpec [$specs,*])
-  | some t => `(tactic| vcgen (jp := $jp) -errorOnMissingSpec [$specs,*] invariants · $t)
-
-/-- Continue a demonic weakest precondition after a domain-specific support bridge. -/
-def supportVCs (args : Array Syntax) (inv? : Option Term) : TacticM Unit := do
-  let vc ← core args inv? true
-  evalTactic (← `(tactic| open scoped Std.WP MonadAttach.DemonicSpec
-    MonadAttach.DemonicWP in $vc:tactic))
-
-/-- Generate conditions for a universal support statement, preserving shared continuations. -/
-def support (args : Array Syntax) (inv? : Option Term) : TacticM Unit := do
-  evalTactic (← `(tactic| (
-    try rw [Set.subset_def]
-    first
-      | refine MonadAttach.forall_support_of_wp _ _ ?_
-      | rw [← MonadAttach.allOutputs_iff_forall_canReturn]
-        refine (MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot).mp ?_
-      | refine (MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot).mp ?_)))
-  supportVCs args inv?
-
-/-- Check the same goal shapes as the core frontend. -/
+/-- Use the interpretation in the target whenever core can already read it. -/
 def applies : TacticM Bool := withMainContext do
   let target ← Meta.Sym.unfoldReducible (← instantiateMVars (← getMainTarget))
   return (← VCGen.inferProgType? target).isSome
 
-/-- Generate and normalize the remaining core conditions. -/
-def generate (args : Array Syntax) (inv? : Option Term) (isTriple : Bool) :
-    TacticM Unit := do
-  if isTriple then
-    evalTactic (← core args inv? false)
+private inductive Route where
+  | triple | support | lower
+  deriving BEq
+
+private def select (route : Option (TSyntax ``pvcgenRoute)) : TacticM Route := do
+  if let some r := route then
+    match r with
+    | `(pvcgenRoute| triple) => return .triple
+    | `(pvcgenRoute| support) => return .support
+    | `(pvcgenRoute| lower) => return .lower
+    | _ => throwUnsupportedSyntax
   else
-    -- Leave other judgments to downstream elaborators of this syntax.
+    if ← applies then return .triple
     let t := (← instantiateMVars (← getMainTarget)).consumeMData
-    unless t.isForall || t.isAppOf ``MonadAttach.AllOutputs ||
-        t.containsConst (· == ``MonadAttach.support) do
-      throwUnsupportedSyntax
-    support args inv?
-  evalTactic (← `(tactic| all_goals simp -failIfUnchanged only [wp_norm]))
+    if t.isForall || t.isAppOf ``MonadAttach.AllOutputs ||
+        t.containsConst (· == ``MonadAttach.support) then return .support
+    return .lower
 
-/-- Apply a judgment bridge when necessary. -/
-@[tactic pvcgen] def evalPvcgen : Tactic := fun stx => do
-  let triple ← match stx[1].getOptional? with
-    | none => applies
-    | some r => match r with
-      | `(pvcgenRoute| triple) => pure true
-      | `(pvcgenRoute| support) => pure false
-      | _ => throwUnsupportedSyntax
-  let inv? := if stx[3].isNone then none else some ⟨stx[3][1]⟩
-  focus <| generate (arguments stx[2]) inv? triple
+private def outputs (vc : TSyntax `tactic) : TacticM (TSyntax `tactic) := do
+  let t := (← instantiateMVars (← getMainTarget)).consumeMData
+  let call ← `(tactic| open scoped Std.WP MonadAttach.DemonicSpec
+    MonadAttach.DemonicWP in $vc:tactic)
+  if t.isAppOf ``MonadAttach.AllOutputs then
+    return ← `(tactic| (refine (MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot).mp ?_
+                        $call:tactic))
+  if !t.isForall then
+    return ← `(tactic| (rw [Set.subset_def]
+                        refine MonadAttach.forall_support_of_wp _ _ ?_
+                        $call:tactic))
+  if t.containsConst (· == ``MonadAttach.support) then
+    return ← `(tactic| (refine MonadAttach.forall_support_of_wp _ _ ?_
+                        $call:tactic))
+  `(tactic| (refine (MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot).mp ?_
+             $call:tactic))
 
-/-- Supply an intermediate postcondition for a bind. -/
-@[tactic pvcgenUsing] def evalUsing : Tactic := fun stx => do
-  let mid : Term := ⟨stx[3]⟩
-  let args : Option (TSyntax `pvcgenArgs) := stx[1].getOptional?.map (⟨·⟩)
-  evalTactic (← `(tactic| refine Std.WP.Triple.bind _ _ $mid ?_ ?_ <;> pvcgen $[$args:pvcgenArgs]?))
+open Lean.Parser.Tactic in
+/-- Expand the call once. The suggested script is the same syntax that executes. -/
+def expand (stx : Syntax) : TacticM (TSyntax `tactic) := do
+  let `(tactic| $_:pvcgenHead $[$r:pvcgenRoute]? $cfg:optConfig $[[$hs,*]]?
+      $[until $u:term]? $[frames $fas*]? $(invs)? $[simp [$ss,*]]?
+      $[with $w:vcgenDischarge]?) := stx | throwUnsupportedSyntax
+  let route ← select r
+  let defaults ← if route == .support then `(optConfig| +jp -errorOnMissingSpec)
+    else `(optConfig| -errorOnMissingSpec)
+  let cfg := appendConfig defaults cfg
+  let vc ← `(tactic| vcgen $cfg:optConfig $[[$hs,*]]? $[until $u:term]? $[frames $fas*]?
+      $(invs)? $[simp [$ss,*]]? $[with $w:vcgenDischarge]?)
+  let call ← match route with
+    | .triple => pure vc
+    | .support => outputs vc
+    | .lower => `(tactic| (simp only [wp_goal]; $vc:tactic))
+  return call
 
-/-- Show the route selected by the input judgment. -/
-@[tactic pvcgenQuestion] def evalQuestion : Tactic := fun stx => do
-  let triple ← applies
-  focus <| generate (arguments stx[1]) none triple
-  let route ← if triple then `(pvcgenRoute| triple) else `(pvcgenRoute| support)
-  let args : Option (TSyntax `pvcgenArgs) := stx[1].getOptional?.map (⟨·⟩)
-  let replay ← `(tactic| pvcgen $route:pvcgenRoute $[$args:pvcgenArgs]?)
-  Meta.Tactic.TryThis.addSuggestion stx replay
+/-- Run core once on the selected judgment and leave its residual goals to the caller. -/
+@[tactic «pvcgen»] def evalPvcgen : Tactic := fun stx => focus do
+  let code ← expand stx
+  evalTactic code
+  if let `(pvcgenHead| pvcgen?) := stx[0] then
+    let replay : TSyntax `tactic := ⟨code.raw.eraseQuoteMacroScopes⟩
+    Meta.Tactic.TryThis.addSuggestion stx replay
 
 end PolyFun.Pvcgen

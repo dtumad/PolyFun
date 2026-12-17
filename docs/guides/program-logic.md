@@ -328,10 +328,13 @@ Acknowledge core's experimental tactic at the call site with `set_option experim
 
 For a triple or a weakest precondition, `pvcgen` uses the interpretation in the statement.
 For `∀ a ∈ MonadAttach.support x, p a`, it proves the demonic weakest precondition with the
-opaque rules and base instance in scope. It shares continuations with `+jp`. It normalizes the remaining conditions
-with `wp_norm`. Use `pvcgen?` to see the selected route, `support` or `triple`.
+opaque rules and base instance in scope. It shares continuations with `+jp`. An event bound uses
+`wp_goal`. Use `pvcgen?` to see the corresponding script. It includes any bridge and the core call.
+The caller selects any additional simplification, including `wp_norm`.
 
-Pass a specification with `pvcgen [h]`, a loop invariant with `pvcgen inv I` or an intermediate
+Configuration, specs, `until`, `frames`, `invariants`, `simp` and `with` pass through to core.
+For example, use `pvcgen -jp [h] with finish` or `pvcgen invariants · I`.
+The short forms allow one invariant with `pvcgen inv I` or an intermediate
 postcondition with `pvcgen using mid`. Finish the resulting conditions with ordinary tactics.
 The [examples](../../PolyFunTest/Do/Pvcgen.lean) include two interpretations of the same
 resumption transported from interaction trees. For a run of a transformer, rewrite the
