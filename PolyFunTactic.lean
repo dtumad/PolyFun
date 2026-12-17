@@ -48,7 +48,7 @@ open Lean.Parser.Tactic in
 @[inherit_doc «pvcgen», tactic_alt «pvcgen»]
 syntax (name := pvcgenInv) "pvcgen" (ppSpace pvcgenRoute)?
   (" [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "] ")?
-  " inv " term : tactic
+  (ppSpace &"inv" ppSpace term) : tactic
 
 open Lean.Parser.Tactic in
 @[inherit_doc «pvcgen», tactic_alt «pvcgen»]
