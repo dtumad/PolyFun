@@ -39,7 +39,7 @@ draws and typed calls `probOracle spec` are in `PolyFunFrontier.PFunctor.Free.Or
 
 * `PFunctor.IsOraclePPTAlong.comp`, `map`, `bind`, `pure`, `sample`: rules for the
   constructors of free programs.
-* `PFunctor.IsOraclePPTAlong.optionElim`, `sumElim`: rules for case analysis.
+* `PFunctor.IsOraclePPTAlong.optionElim`, `sumElim`, `sum`: rules for case analysis.
 * `PFunctor.isOraclePPTAlong_coins_iff`: for programs that only draw, the certificate is
   cslib-frontier's `IsPPTOn`.
 
@@ -222,6 +222,22 @@ theorem sumElim {t : ∀ x, γ x ⊕ α x} {l : ∀ x, γ x → FreeM (M x) (β 
     (IsOraclePPTOn.preprocess hr (ComputableInPolyTime.snd input _))).of_eq fun x => ?_
   dsimp only
   cases t x <;> rfl
+
+/-- Programs in a context that ends in a sum are certified on each side, and their result types may
+depend on the side. At the queries of two interfaces, this certifies a handler for both from a
+handler for each. -/
+theorem sum {δ : (Σ x, γ x ⊕ α x) → Type} {encD : ∀ y, δ y ↪ List Bool}
+    {f : ∀ y : Σ x, γ x ⊕ α x, FreeM (M y.1) (δ y)}
+    (hl : IsOraclePPTAlong (fun y : Σ x, γ x => W y.1) (encSigma input encC)
+      (fun y => encD ⟨y.1, .inl y.2⟩) fun y => f ⟨y.1, .inl y.2⟩)
+    (hr : IsOraclePPTAlong (fun y : Σ x, α x => W y.1) (encSigma input encA)
+      (fun y => encD ⟨y.1, .inr y.2⟩) fun y => f ⟨y.1, .inr y.2⟩) :
+    IsOraclePPTAlong (fun y => W y.1) (encSigma input fun x => encSum (encC x) (encA x)) encD f := by
+  refine (IsOraclePPTOn.sumElim
+    (DComputableInPolyTime.sumMk (.sigmaFst input fun x => encSum (encC x) (encA x)) .snd)
+    (IsOraclePPTOn.preprocess hl (ComputableInPolyTime.snd _ _))
+    (IsOraclePPTOn.preprocess hr (ComputableInPolyTime.snd _ _))).of_eq fun y => ?_
+  obtain ⟨x, _ | _⟩ := y <;> rfl
 
 end IsOraclePPTAlong
 
