@@ -19,8 +19,10 @@ specification still take precedence. Both branches of a transformer carry suppor
 public section
 
 open Std.WP PFunctor MonadAttach
-open scoped PFunctor.FreeM.DemonicWP
 set_option experimental.vcgen true
+
+section
+open scoped PFunctor.FreeM.DemonicWP
 
 variable {P : PFunctor.{0, 0}} {α β : Type}
 
@@ -61,3 +63,24 @@ example (x : ExceptT Nat (FreeM P) α) (p : α → Prop)
     (ha : ∀ a, .ok a ∈ support x.run → p a) :
     ⦃ True ⦄ x ⦃ p; (fun e => e ≤ 1, ()) ⦄ := by
   vcgen <;> grind
+
+end
+
+/-! ## A reducible family of signatures -/
+
+namespace PolyFunTest.DemonicSpec
+
+/-- An interface presented by a family of answer types. -/
+abbrev signature {ι : Type} (B : ι → Type) : PFunctor := ⟨ι, B⟩
+
+example {ι α β : Type} {B : ι → Type} (x : OptionT (FreeM (signature B)) α)
+    (f : α → OptionT (FreeM (signature B)) β) (p : α → Prop) (q : β → Prop)
+    (hx : ∀ o ∈ support x.run, ∃ a, o = some a ∧ p a)
+    (hf : ∀ a, p a → ∀ o ∈ support (f a).run, ∃ b, o = some b ∧ q b) :
+    ∀ o ∈ support (x >>= f).run, ∃ b, o = some b ∧ q b := by
+  rw [MonadAttach.forall_support_iff_wp]
+  open scoped Std.WP MonadAttach.DemonicSpec MonadAttach.DemonicWP in
+    vcgen +jp
+  all_goals grind
+
+end PolyFunTest.DemonicSpec
