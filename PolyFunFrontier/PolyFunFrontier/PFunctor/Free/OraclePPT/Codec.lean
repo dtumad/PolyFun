@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 -- frontier: CslibFrontier.Computability.Probabilistic.Oracle.Codec
 
+public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.BitString
 public import PolyFunFrontier.PFunctor.Free.OraclePPT
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Length
 import CslibFrontier.Tactic.PolyTime
@@ -188,27 +189,13 @@ padded with zeros when it is shorter. -/
   decodeReply_encodeReply _ r := BitString.ofList_ofFn r
   length_encodeReply_le _ r := by simp [OracleCodec.bitStrings]
 
-/-- The word of a bit string is the list of its bits. -/
-@[expose] def encBitString (n : ℕ) : BitString n ↪ List Bool := ⟨List.ofFn, List.ofFn_injective⟩
-
 /-- Reading `w` bits of a word as a bit string, with `w` computed in unary from the input. -/
 theorem dcomputableInPolyTime_ofList {w : X → ℕ} {word : X → List Bool}
     (hw : ComputableInPolyTime w input encUnary) (hword : ComputableInPolyTime word input encBits) :
     DComputableInPolyTime (fun x => BitString.ofList (w x) (word x)) input
-      fun x => encBitString (w x) := by
-  have h : ComputableInPolyTime (fun z : ℕ × List Bool =>
-      z.2.take z.1 ++ List.replicate (z.1 - z.2.length) false)
-      (encProd encUnary encBits) encBits := by realize_ppt
-  refine (h.comp (hw.prod hword)).of_enc_eq fun x => ?_
-  simp only [coe_encBits, id_eq, Function.comp_apply]
-  refine List.ext_getElem (by simp [encBitString]; omega) fun i h₁ h₂ => ?_
-  have hi : i < w x := by simpa [encBitString] using h₁
-  simp only [encBitString, Function.Embedding.coeFn_mk, List.getElem_ofFn, BitString.ofList]
-  by_cases hx : i < (word x).length
-  · rw [List.getElem_append_left (by simp; omega)]
-    simp [hx]
-  · rw [List.getElem_append_right (by simp; omega)]
-    simp [List.getElem?_eq_none (not_lt.mp hx)]
+      fun x => encBitString (w x) :=
+  ((hword.bitsAppend ((ComputableInPolyTime.bitsReplicate false).comp hw)).bitsTakeWithInput
+    hw).of_enc_eq fun x => congrArg encBits (BitString.ofFn_ofList_eq_take (w x) (word x))
 
 /-- The codecs of `n x`-bit queries and `w x`-bit replies are uniform when both lengths are computed
 in unary from the input in polynomial time. -/
