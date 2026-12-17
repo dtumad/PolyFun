@@ -333,6 +333,23 @@ equations of an exact interpretation and ordinary control-flow equations.
 Import `PolyFun.Control.Do.Normalization` for these sets and
 `PolyFun.Control.Do.Expectation` for the [event rules](../../PolyFunTest/Do/Expectation.lean).
 
+## Optional tactic for choosing a reading
+
+`import PolyFunTactic` adds `pvcgen`. Set `experimental.vcgen` to `true` at the call site.
+A triple or weakest precondition keeps its interpretation. A universal support statement
+uses the demonic interpretation with scoped specifications and shared continuations.
+For an event bound, import the relevant `wp_goal` rules.
+Use `pvcgen?` to see the script, including any initial rewrite.
+The caller can finish the remaining obligations with ordinary tactics.
+To diagnose missing specifications, use `pvcgen +errorOnMissingSpec`.
+
+Configuration, specs, `until`, `frames`, `invariants`, `simp` and `with` pass through to core.
+For example, use `pvcgen -jp [h] with finish` or `pvcgen invariants · I`.
+The short forms allow one invariant with `pvcgen inv I` or an intermediate
+postcondition with `pvcgen using mid`. Finish the resulting conditions with ordinary tactics.
+The [examples](../../PolyFunTest/Do/Pvcgen.lean) include two interpretations of the same
+resumption transported from interaction trees.
+
 ## Normalizing verification conditions
 
 `vcgen` leaves its verification conditions in the assertion vocabulary of core's `Std.WP`. That
@@ -477,7 +494,8 @@ PolyFun does not choose it.
    registered with `attribute [local spec]`.
 4. **`vcgen` in tests only.** Core marks `vcgen` as experimental: each call prints a warning unless
    `set_option experimental.vcgen true` acknowledges that status. No proof in the libraries calls
-   `vcgen` or the deprecated `mvcgen`. The calls are in `PolyFunTest/`, whose modules set the
+   `vcgen` or the deprecated `mvcgen`. The optional elaborator quotes `vcgen` for the caller.
+   The calls are in `PolyFunTest/`, whose modules set the
    option, and `PolyFunTest/Do/Algebra.lean` pins the warning itself with `#guard_msgs`.
 
 `scripts/check-modules.sh` checks rules 2 and 4. It reads every import modifier, and it ignores

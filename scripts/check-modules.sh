@@ -11,7 +11,7 @@ status=0
 
 # Lean sources in the production, tutorial and test libraries, plus the external consumer.
 lean_sources() {
-  git ls-files -- 'PolyFun.lean' 'PolyFun/*.lean' 'ToCslib.lean' 'ToCslib/*.lean' \
+  git ls-files -- 'PolyFun.lean' 'PolyFunTactic.lean' 'PolyFun/*.lean' 'ToCslib.lean' 'ToCslib/*.lean' \
     'PolyFunTest/*.lean' 'Examples/*.lean' 'PolyFunParliamentMain.lean' \
     'test/DocumentationConsumer/*.lean' 'test/ParliamentConsumer/*.lean' 'PolyFunFrontier/*.lean'
 }
@@ -134,7 +134,14 @@ done
 
 while IFS= read -r file; do
   case "$file" in PolyFunTest/*) continue ;; esac
-  if uses_vcgen < "$file"; then
+  # Only the opt-in elaborator quotes the core tactic. Check the rest of that file too,
+  # including any attempt to enable the experimental option on behalf of an importer.
+  if [[ "$file" == PolyFunTactic.lean ]]; then
+    code=$(sed 's/`(tactic| vcgen /`(tactic| /g' "$file")
+  else
+    code=$(<"$file")
+  fi
+  if uses_vcgen <<< "$code"; then
     echo "ERROR: $file calls vcgen or mvcgen, or sets experimental.vcgen, outside PolyFunTest/." >&2
     echo "Prove library lemmas from the spec lemmas directly. See AGENTS.md, \"Core program-logic" >&2
     echo "rules\"." >&2
