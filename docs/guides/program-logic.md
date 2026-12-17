@@ -301,6 +301,29 @@ transformers' constructors, lifts, and runners are listed under [Layers](#layers
 `Do/Spec.lean` registers it, and `PolyFunTest/Do/Except.lean` runs `vcgen` through a
 `try … catch` on `ExceptT String SetM`.
 
+### Opaque programs under the demonic reading
+
+Import `PolyFun.Control.Do.Support` and open `scoped MonadAttach.DemonicSpec` to continue a
+proof past a program whose implementation is unknown. Select the demonic interpretation
+separately, for example with `open scoped PFunctor.FreeM.DemonicWP`. The scope adds three
+low-priority specifications. A stronger specification supplied to `vcgen [h]` still wins.
+
+For `x >>= f`, the base rule gives the continuation a value `a` and a hypothesis
+`a ∈ MonadAttach.support x`. For `OptionT` and `ExceptT`, the rules split failures from
+successes and keep the error value. See the [examples](../../PolyFunTest/Do/DemonicSpec.lean)
+for proofs that end in `grind`. Leave this scope closed to diagnose missing specifications.
+
+For a goal `∀ a ∈ MonadAttach.support x, p a`, rewrite the quantifier first.
+Opening the demonic interpretation on the base monad lets core step through a transformer
+bind. The opaque specifications apply to the individual computations on either side.
+
+```lean
+rw [MonadAttach.forall_support_iff_wp]
+open scoped Std.WP MonadAttach.DemonicSpec MonadAttach.DemonicWP in
+  vcgen +jp
+all_goals grind
+```
+
 ## Preparing goals and evaluating exact expectations
 
 For an event bound, use `simp only [wp_goal]` to produce a triple before calling `vcgen`.
