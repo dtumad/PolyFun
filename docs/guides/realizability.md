@@ -874,6 +874,12 @@ Theorems between the rungs:
   `isPPTOn_den_of_costUnder_le` takes such a term, run through a strict PPT handler, to `IsPPTOn`.
 - Runs to machines. `PolyRun.isPPTOn` and `PolyRun.isOraclePPTOn`, and along derivations
   `IsPolyRealizableOn.isPPTOn`, in PolyFunFrontier.
+- Machines through packages. In PolyFunFrontier, `IsOraclePPTAlong` is `IsOraclePPTOn` for a family
+  of typed programs, written on words along a lens, whose interfaces and types may depend on the
+  input. `IsOraclePPTAlong.run_stateful` runs such a family against a family of stateful packages:
+  if the programs, the answer to one call and the initial state are certified, and each call
+  lengthens the encoded state by a polynomial in the input and the query, the run is certified over
+  the imported interface.
 - Machines to runs, up to law. In PolyFunFrontier, `exists_polyRun_of_isOraclePPTOn` gives every
   program in `IsOraclePPTOn` the law of a program that a polynomial run implements. The run is of a
   program with the same law, not of the original program.

@@ -173,6 +173,10 @@ codec, so a typed program derived over its own interface is strict oracle PPT on
 reply budget, and its lenses into the word oracle. `Realizability/Adequacy/OracleConverse` derives
 the clocked loop of an oracle PPT machine over it, so every oracle PPT program has the law of a
 derivation.
+`PFunctor/Free/OraclePPT` certifies families of typed programs whose types depend on the input, with
+one rule per constructor, and `PFunctor/Free/OraclePPT/Codec` supplies their codecs.
+`PFunctor/Handler/Stateful/OraclePPT` proves that running such a family against a family of stateful
+packages keeps the certificate.
 `IPFunctor/Scoped/PolyTime` uses this instance for local
 computations denoted by typed terms. `ToCslibFrontier/` stages additions to cslib-frontier at the
 paths they would have there, and imports only cslib-frontier, CSLib and Mathlib.

@@ -5,7 +5,10 @@ public import PolyFunFrontier.IPFunctor.Scoped.PolyTime
 public import PolyFunFrontier.PFunctor.Free.Cost.QueryCount
 public import PolyFunFrontier.PFunctor.Free.DecisionTree
 public import PolyFunFrontier.PFunctor.Free.DecisionTree.LowerBound
+public import PolyFunFrontier.PFunctor.Free.OraclePPT
+public import PolyFunFrontier.PFunctor.Free.OraclePPT.Codec
 public import PolyFunFrontier.PFunctor.Free.Realization
+public import PolyFunFrontier.PFunctor.Handler.Stateful.OraclePPT
 public import PolyFunFrontier.Realizability.Adequacy
 public import PolyFunFrontier.Realizability.Adequacy.Derivation
 public import PolyFunFrontier.Realizability.Adequacy.Oracle
@@ -16,4 +19,5 @@ public import PolyFunFrontier.Realizability.Adequacy.OracleDerivation
 public import PolyFunFrontier.Realizability.Adequacy.Sigma
 public import PolyFunFrontier.Realizability.MultiTape
 public import PolyFunFrontier.Realizability.MultiTape.Loop
+public import PolyFunFrontier.ToCslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Dependent
 public import PolyFunFrontier.ToCslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sigma
