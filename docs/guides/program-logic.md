@@ -269,6 +269,14 @@ To transfer an existence claim in that direction, establish that the lift retain
 witness. For a free program the all-responses fold into `SetM` retains every output,
 by `PFunctor.FreeM.support_eq_liftM_univ`.
 
+## Transformer runs
+
+Import `PolyFun.Control.Do.Run`. When the program in a weakest precondition is
+`x.run s`, use `rw [StateT.wp_run_eq]` to expose the stateful program to `vcgen`.
+The postcondition still sees the final state. Use `ReaderT.wp_run_eq` for a
+read-only environment. The [examples](../../PolyFunTest/Do/Transformers.lean)
+use the interpretation of `Id`. The equations work with any base interpretation.
+
 ## Coverage of the `do` fragment
 
 The table lists what `do`-notation elaborates to and where each construct has a rule. An entry
@@ -300,6 +308,18 @@ transformers' constructors, lifts, and runners are listed under [Layers](#layers
 `Spec.tryCatch_MonadExcept` but, unlike its twin `Spec.throw_MonadExcept`, does not tag it.
 `Do/Spec.lean` registers it, and `PolyFunTest/Do/Except.lean` runs `vcgen` through a
 `try … catch` on `ExceptT String SetM`.
+
+### Opaque programs under the demonic reading
+
+Import `PolyFun.Control.Do.Support` and open `scoped MonadAttach.DemonicSpec` to continue a
+proof past a program whose implementation is unknown. Select the demonic interpretation
+separately, for example with `open scoped PFunctor.FreeM.DemonicWP`. The scope adds three
+low-priority specifications. A stronger specification supplied to `vcgen [h]` still wins.
+
+For `x >>= f`, the base rule gives the continuation a value `a` and a hypothesis
+`a ∈ MonadAttach.support x`. For `OptionT` and `ExceptT`, the rules split failures from
+successes and keep the error value. See the [examples](../../PolyFunTest/Do/DemonicSpec.lean)
+for proofs that end in `grind`. Leave this scope closed to diagnose missing specifications.
 
 ## Normalizing verification conditions
 
@@ -334,6 +354,15 @@ to a smaller carrier, so rewriting with the set terminates. Most are also `simp`
 lets a proof normalize the residue without the whole `simp` set.
 `PolyFunTest/Do/Normalization.lean` checks each group, and `PolyFunTest/Do/{Charge,FreeM}.lean`
 apply the set to what `vcgen` leaves.
+
+## Preparing goals and evaluating exact expectations
+
+For an event bound, use `simp only [wp_goal]` to produce a triple before calling `vcgen`.
+After generation, `simp only [wp_norm]` simplifies the assertion language.
+For an equality of expectations, `simp only [wp_eval]` evaluates both sides using the
+equations of an exact interpretation and ordinary control-flow equations.
+Import `PolyFun.Control.Do.Normalization` for these sets and
+`PolyFun.Control.Do.Expectation` for the [event rules](../../PolyFunTest/Do/Expectation.lean).
 
 ## Loops in `Id.run do` code
 
@@ -525,6 +554,14 @@ interpretations back along a monad morphism. None of them is a global instance. 
 `local` or `scoped` where it is intended, as `PolyFunTest/Do/{Algebra,Support,Angelic}.lean` do
 before running `vcgen` through each.
 
+### From a support goal to a weakest precondition
+
+For a goal `∀ a ∈ MonadAttach.support x, p a`, use
+`rw [MonadAttach.forall_support_iff_wp]`. This fixes the demonic reading on the base monad.
+Open `MonadAttach.DemonicWP` locally when `vcgen` needs to infer it again, for example
+when stepping a bind under `OptionT`. The [support examples](../../PolyFunTest/Do/Support.lean)
+use a local triple for the first program and check the result of the continuation.
+
 ### What the angelic reading does and does not say
 
 `wp x post` under `toWPAngelic` is may/existential reachability: some output of `x` satisfies
@@ -644,6 +681,15 @@ the integration spec `OpSpec.lintegral ν`, which specifies a call by the integr
 of its continuation under the answer measure `ν a`. Its algebra is `expectationAlgebra ν`, and
 its lifted algebra `expectationAlgebraULift ν` applies to values in any universe. See
 [probability](probability.md).
+
+## Event bounds through core
+
+Import `PolyFun.Control.Do.Expectation`. With a lawful measure semantics, use
+`rw [ExpectationWP.Lower.le_event_iff]` on a lower bound or
+`rw [ExpectationWP.Lower.event_one_iff]` for certainty. The resulting triple uses
+the expectation of the indicator, even when failure loses mass. Open
+`scoped ExpectationWP.Lower` when stepping programs in that reading.
+For an existing triple keep the interpretation in its statement.
 
 ## Expectation readings of free programs
 
