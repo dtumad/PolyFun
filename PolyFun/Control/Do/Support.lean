@@ -65,3 +65,19 @@ theorem exceptT (x : ExceptT ε m α) (post : α → Prop) {epost : (ε → Prop
 attribute [scoped spec low] ofSupport optionT exceptT
 
 end MonadAttach.DemonicSpec
+
+namespace MonadAttach.DemonicWP
+
+-- Core instantiates the base interpretation again when it applies a transformer bind.
+attribute [scoped instance] MonadAttach.toWPMonadDemonic
+
+end MonadAttach.DemonicWP
+
+open scoped MonadAttach.DemonicWP in
+/-- The necessary condition on every output, written as a demonic weakest precondition.
+Use `rw [MonadAttach.forall_support_iff_wp]` before core VC generation. -/
+theorem MonadAttach.forall_support_iff_wp {m : Type u → Type v} [Monad m] [LawfulMonad m]
+    [MonadAttach m] [LawfulMonadAttach m] {α : Type u} (x : m α) (post : α → Prop) :
+    (∀ a ∈ MonadAttach.support x, post a) ↔ Std.WP.wp x post Lean.Order.bot := by
+  rw [← MonadAttach.allOutputs_iff_forall_support,
+    ← MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot]

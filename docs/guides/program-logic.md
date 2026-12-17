@@ -313,6 +313,17 @@ For `x >>= f`, the base rule gives the continuation a value `a` and a hypothesis
 successes and keep the error value. See the [examples](../../PolyFunTest/Do/DemonicSpec.lean)
 for proofs that end in `grind`. Leave this scope closed to diagnose missing specifications.
 
+For a goal `∀ a ∈ MonadAttach.support x, p a`, rewrite the quantifier first.
+Opening the demonic interpretation on the base monad lets core step through a transformer
+bind. The opaque specifications apply to the individual computations on either side.
+
+```lean
+rw [MonadAttach.forall_support_iff_wp]
+open scoped Std.WP MonadAttach.DemonicSpec MonadAttach.DemonicWP in
+  vcgen +jp
+all_goals grind
+```
+
 ## Normalizing verification conditions
 
 `vcgen` leaves its verification conditions in the assertion vocabulary of core's `Std.WP`. That
