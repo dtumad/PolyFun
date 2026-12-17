@@ -22,27 +22,6 @@ For a universal support statement it selects the demonic interpretation and enab
 specifications and loop invariants. The caller can finish the remaining conditions directly.
 -/
 
-public section
-
-universe u v
-
-/-- Proving the demonic weakest precondition suffices to cover every possible return.
-The conclusion exposes the program and predicate for elaboration of a support goal. -/
-theorem MonadAttach.forall_support_of_wp {m : Type u → Type v} [Monad m] [LawfulMonad m]
-    [MonadAttach m] [LawfulMonadAttach m] {α : Type u} (x : m α) (post : α → Prop)
-    (h : ((MonadAttach.toWPMonadDemonic (m := m)).toWP α).wp x post Lean.Order.bot) :
-    ∀ a ∈ MonadAttach.support x, post a :=
-  (MonadAttach.toWPMonadDemonic_wp x post _).mp h
-
-namespace MonadAttach.DemonicWP
-
--- Core instantiates the base interpretation again when it applies a transformer bind.
-attribute [scoped instance] MonadAttach.toWPMonadDemonic
-
-end MonadAttach.DemonicWP
-
-end
-
 public meta section
 
 open Lean Elab Tactic

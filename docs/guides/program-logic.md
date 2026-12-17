@@ -674,6 +674,15 @@ of its continuation under the answer measure `ν a`. Its algebra is `expectation
 its lifted algebra `expectationAlgebraULift ν` applies to values in any universe. See
 [probability](probability.md).
 
+## Event bounds through core
+
+Import `PolyFun.Control.Do.Expectation`. With a lawful measure semantics, use
+`rw [ExpectationWP.Lower.le_event_iff]` on a lower bound or
+`rw [ExpectationWP.Lower.event_one_iff]` for certainty. The resulting triple uses
+the expectation of the indicator, even when failure loses mass. Open
+`scoped ExpectationWP.Lower` when stepping programs in that reading.
+For an existing triple keep the interpretation in its statement.
+
 ## Expectation readings of free programs
 
 `PolyFun/PFunctor/Free/Measure/WP.lean` gives free programs two readings over `ℝ≥0∞`.
