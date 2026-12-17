@@ -36,11 +36,15 @@ type that depends on the earlier ones, is certified one value at a time.
 
 * `Turing.MultiTapeTM.DComputableInPolyTime.comp`, `sigmaMk`, `snd`, `app`: change of context,
   extension, the last value, and application to a value.
-* `Turing.MultiTapeTM.DComputableInPolyTime.prod`, `fst'`, `snd'`, `inl`, `inr`, `some`, `snoc`:
-  pairs, sums, optional values and lists in each result type.
+* `Turing.MultiTapeTM.DComputableInPolyTime.prod`, `fst'`, `snd'`, `pairMk`, `pairFst`, `pairSnd`,
+  `inl`, `inr`, `some`, `snoc`: pairs, dependent pairs, sums, optional values and lists in each
+  result type.
+* `Turing.MultiTapeTM.DComputableInPolyTime.decide_eq`: equality of two values.
 * `Turing.MultiTapeTM.DComputableInPolyTime.optionMk`, `optionView`, `sumView`: the case that a
   dependent optional value or sum takes, with its payload, as an extension of the context.
 * `Turing.MultiTapeTM.DComputableInPolyTime.optionElim`, `sumElim`: case analysis.
+* `Turing.MultiTapeTM.DComputableInPolyTime.listView`, `find`: a dependent list as a list of
+  extended contexts, and search.
 
 ## Implementation notes
 
@@ -135,6 +139,39 @@ theorem snd' {p : ∀ x, α x × β x}
     (hp : DComputableInPolyTime p input fun x => encProd (encA x) (encB x)) :
     DComputableInPolyTime (fun x => (p x).2) input encB :=
   (ComputableInPolyTime.snd _ _).comp hp.wordPair
+
+section Pair
+
+variable {δ : ∀ x, α x → Type} {encD : ∀ x a, δ x a ↪ List Bool}
+
+/-- A dependent pair value. -/
+theorem pairMk {a : ∀ x, α x} {d : ∀ x, δ x (a x)} (ha : DComputableInPolyTime a input encA)
+    (hd : DComputableInPolyTime d input fun x => encD x (a x)) :
+    DComputableInPolyTime (fun x => (⟨a x, d x⟩ : Σ a, δ x a)) input
+      fun x => encSigma (encA x) (encD x) :=
+  (ComputableInPolyTime.prod ha hd).of_enc_eq fun _ => by simp
+
+/-- The first component of a dependent pair value. -/
+theorem pairFst {p : ∀ x, Σ a, δ x a}
+    (hp : DComputableInPolyTime p input fun x => encSigma (encA x) (encD x)) :
+    DComputableInPolyTime (fun x => (p x).1) input encA :=
+  (hp.of_enc_eq (g := fun x => ((p x).1, encD x _ (p x).2))
+    (encC := fun x => encProd (encA x) encBits) fun _ => by simp).fst'
+
+/-- The second component of a dependent pair value. -/
+theorem pairSnd {p : ∀ x, Σ a, δ x a}
+    (hp : DComputableInPolyTime p input fun x => encSigma (encA x) (encD x)) :
+    DComputableInPolyTime (fun x => (p x).2) input fun x => encD x (p x).1 :=
+  (hp.of_enc_eq (g := fun x => ((p x).1, encD x _ (p x).2))
+    (encC := fun x => encProd (encA x) encBits) fun _ => by simp).snd'
+
+end Pair
+
+/-- Equality of two values. -/
+theorem decide_eq [∀ x, DecidableEq (β x)] {a b : ∀ x, β x}
+    (ha : DComputableInPolyTime a input encB) (hb : DComputableInPolyTime b input encB) :
+    ComputableInPolyTime (fun x => decide (a x = b x)) input encBool :=
+  (ComputableInPolyTime.decide_eq' ha hb).of_enc_eq fun x => by simp
 
 theorem inl {b : ∀ x, β x} (hb : DComputableInPolyTime b input encB) :
     DComputableInPolyTime (fun x => (.inl (b x) : β x ⊕ γ x)) input
@@ -237,6 +274,39 @@ theorem sumElim {t : ∀ x, β x ⊕ γ x} {l : ∀ x, β x → δ x} {r : ∀ x
   refine ((ComputableInPolyTime.sumElim hl hr).comp ht.sumView).of_enc_eq fun x => ?_
   dsimp only [Function.comp_apply]
   cases t x <;> rfl
+
+/-! ## Lists -/
+
+/-- A dependent list, as the list of the contexts extended by its elements. The rules for lists of
+one element type apply to it. -/
+theorem listView {l : ∀ x, List (β x)}
+    (hl : DComputableInPolyTime l input fun x => encList (encB x)) :
+    ComputableInPolyTime (fun x => (l x).map fun b => (⟨x, b⟩ : Σ x, β x)) input
+      (encList (encSigma input encB)) := by
+  have hwords : ComputableInPolyTime (fun x => (l x).map (encB x)) input (encList encBits) :=
+    ComputableInPolyTime.of_enc_eq hl fun x => by
+      induction l x with
+      | nil => rfl
+      | cons b l ih => simpa using ih
+  refine (ComputableInPolyTime.mapWith (f := fun p : X × List Bool => p) (encB := encProd input
+    encBits) .id' .id' hwords).of_enc_eq fun x => ?_
+  induction l x with
+  | nil => rfl
+  | cons b l ih => simpa using ih
+
+/-- The first element of a dependent list that passes a test, which may depend on the context. -/
+theorem find {l : ∀ x, List (β x)} {t : ∀ x, β x → Bool}
+    (hl : DComputableInPolyTime l input fun x => encList (encB x))
+    (ht : ComputableInPolyTime (fun y : Σ x, β x => t y.1 y.2) (encSigma input encB) encBool) :
+    DComputableInPolyTime (fun x => (l x).find? (t x)) input fun x => encSilentOption (encB x) := by
+  have h := ComputableInPolyTime.findWithInput (test := fun (_ : X) (y : Σ x, β x) => t y.1 y.2)
+    hl.listView (ht.comp (.snd input _))
+  refine (DComputableInPolyTime.optionMap (β := fun _ => Σ x, β x) (γ := fun _ => List Bool)
+    (encC := fun _ => encBits) (f := fun _ y => encB y.1 y.2) h.dep
+    (DComputableInPolyTime.snd.comp
+      (DComputableInPolyTime.snd (β := fun _ : X => Σ x, β x)).nondep)).of_enc_eq fun x => ?_
+  simp only [List.find?_map, Function.comp_def, Option.map_map]
+  cases (l x).find? (t x) <;> simp
 
 end DComputableInPolyTime
 

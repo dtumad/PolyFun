@@ -87,6 +87,23 @@ theorem logged_isOraclePPT :
     simp
     omega
 
+/-- The same program with each query logged beside its reply, and a search of the log for the first
+query that was answered by the result. -/
+theorem searched_isOraclePPT :
+    IsOraclePPTAlong (fun n => (bitStrings n n).wordLens) encUnary
+      (fun n => encSilentOption (encSigma (encBitString n) fun _ => encBitString n)) fun n =>
+        (fun z => z.2.find? fun e => decide (e.2 = z.1)) <$>
+          ((bitStrings n n).wordLens.forwardDraws (logCalls call)).run (twice n) [] := by
+  refine (run_logCalls block_isUniform twice_isOraclePPT
+    (IsOraclePPTAlong.call (block_isUniform.comp (.sigmaFst _ _)) .snd)).map ?_
+  -- The context is the parameter with the result and the log; the test extends it by an entry.
+  let encEntry := fun n => encSigma (encBitString n) fun _ => encBitString n
+  let encRun := fun n => encProd (encBitString n) (encList (encEntry n))
+  have hrun := DComputableInPolyTime.snd (input := encUnary) (encB := encRun)
+  have hentry := DComputableInPolyTime.snd (input := encSigma encUnary encRun)
+    (encB := fun z => encEntry z.1)
+  exact hrun.snd'.find (hentry.pairSnd.decide_eq (hrun.fst'.comp (.sigmaFst _ _)))
+
 /-- One machine serves the codecs of an interface with two calls, whose replies have `n` bits and
 one bit. -/
 theorem both_isUniform :

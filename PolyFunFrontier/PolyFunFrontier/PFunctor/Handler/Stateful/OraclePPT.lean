@@ -35,12 +35,15 @@ calls would exceed every polynomial.
 
 * `PFunctor.WordLens.forwardDraws`: the package that answers calls with `H` and forwards draws;
   `forwardDrawsFree` is the handler with no state.
+* `PFunctor.logCalls`: answers a call and appends it, with its answer, to a log.
 
 ## Main statements
 
 * `PFunctor.IsOraclePPTAlong.run_stateful`: strict PPT programs run against strict PPT packages are
   strict PPT.
 * `PFunctor.IsOraclePPTAlong.liftM_forwardDraws`: the case of a handler with no state.
+* `PFunctor.IsOraclePPTAlong.run_logCalls`: the case of a package that logs its calls, where the
+  growth of the state needs no hypothesis.
 
 ## Implementation notes
 
@@ -76,6 +79,11 @@ a draw with the draw of the imported interface. -/
   toFun
     | .inl n => W.draw n
     | .inr q => H q
+
+/-- Answer a call by `H`, and append the call with its answer to a log. -/
+@[expose] def logCalls (H : (q : Q) → FreeM M (spec q)) (q : Q) :
+    StateT (List (Σ q, spec q)) (FreeM M) (spec q) := fun log =>
+  (fun r => (r, log ++ [⟨q, r⟩])) <$> H q
 
 /-- Every result that the program written on words can return, the typed program can return. -/
 private theorem canReturn_of_mem_support_mapLens {α : Type} (l : Lens M (wordOracle Op)) {r : α} :
@@ -338,6 +346,39 @@ theorem liftM_forwardDraws (hc : BoundedCodec.IsUniform input operation c encQ)
     exact (map_eq_pure_bind _ _).trans (StateT.run_lift (H z.1.1 z.1.2) z.2).symm
   · rintro _ _ ⟨⟩ ⟨_, ⟨⟩⟩ -
     exact Nat.le_add_right _ _
+
+/-- **Logged calls.** Strict PPT programs, run against a package that answers each call by a strict
+PPT program and logs it, are strict PPT together with the log. The codecs bound the length of each
+entry, so no bound on the growth of the log is asked. -/
+theorem run_logCalls (hc : BoundedCodec.IsUniform input operation c encQ)
+    {p : ∀ x, FreeM (probOracle (R x)) (β x)} {H : ∀ x, (q : Q x) → FreeM (M x) (R x q)}
+    (hp : IsOraclePPTAlong (fun x => (c x).wordLens) input encB p)
+    (hH : IsOraclePPTAlong (X := Σ x, Q x) (fun y => W y.1) (encSigma input encQ)
+      (fun y => (c y.1).encodeReply y.2) fun y => H y.1 y.2) :
+    IsOraclePPTAlong W input
+      (fun x => encProd (encB x) (encList (encSigma (encQ x) (c x).encodeReply))) fun x =>
+        ((W x).forwardDraws (logCalls (H x))).run (p x) [] := by
+  let encLog := fun x => encList (encSigma (encQ x) (c x).encodeReply)
+  let encReply := fun z : Σ y : Σ x, Q x, List (Σ q, R y.1 q) => (c z.1.1).encodeReply z.1.2
+  have hfst := ComputableInPolyTime.sigmaFst (encSigma input encQ) fun y => encLog y.1
+  have hfst' := ComputableInPolyTime.sigmaFst
+    (encSigma (encSigma input encQ) fun y => encLog y.1) encReply
+  refine run_stateful hc hp ?_ (.const [] fun _ => rfl)
+    (growth := fun y => 4 * (encSigma input encQ y).length + 2 * (c y.1).cap y.2 + 6) ?_ ?_
+  · refine (hH.comp hfst).map (g := fun z r => (r, z.2 ++ [⟨z.1.2, r⟩]))
+      (encC := fun z => encProd (encReply z) (encLog z.1.1)) (DComputableInPolyTime.snd.prod
+        (((DComputableInPolyTime.snd (encB := fun y : Σ x, Q x => encLog y.1)).comp hfst').snoc ?_))
+    exact ((DComputableInPolyTime.snd (encB := encQ)).comp hfst |>.comp hfst').pairMk .snd
+  · have hcap : PolyBounded (fun y : Σ x, Q x => (encSigma input encQ y).length)
+        fun y => (c y.1).cap y.2 := by
+      simpa using hc.cap.polyBounded_length
+    growth_poly
+  · rintro x q log r hr
+    obtain ⟨r, -, rfl⟩ := MonadAttach.canReturn_map_iff.mp (show MonadAttach.CanReturn
+      ((fun r => (r, log ++ [(⟨q, r⟩ : Σ q, R x q)])) <$> H x q) r from hr)
+    have := (c x).length_encodeReply_le q r
+    simp
+    omega
 
 end IsOraclePPTAlong
 
