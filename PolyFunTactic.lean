@@ -92,16 +92,16 @@ private def outputs (vc : TSyntax `tactic) : TacticM (TSyntax `tactic) := do
   let call ← `(tactic| open scoped Std.WP MonadAttach.DemonicSpec
     MonadAttach.DemonicWP in $vc:tactic)
   if t.isAppOf ``MonadAttach.AllOutputs then
-    return ← `(tactic| (refine (MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot).mp ?_
+    return ← `(tactic| (rw [← MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot]
                         $call:tactic))
   if !t.isForall then
-    return ← `(tactic| (rw [Set.subset_def]
-                        refine MonadAttach.forall_support_of_wp _ _ ?_
+    return ← `(tactic| (rw [Set.subset_def, MonadAttach.forall_support_iff_wp]
                         $call:tactic))
   if t.containsConst (· == ``MonadAttach.support) then
-    return ← `(tactic| (refine MonadAttach.forall_support_of_wp _ _ ?_
+    return ← `(tactic| (rw [MonadAttach.forall_support_iff_wp]
                         $call:tactic))
-  `(tactic| (refine (MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot).mp ?_
+  `(tactic| (rw [← MonadAttach.allOutputs_iff_forall_canReturn,
+               ← MonadAttach.toWPMonadDemonic_wp _ _ Lean.Order.bot]
              $call:tactic))
 
 open Lean.Parser.Tactic in

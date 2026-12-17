@@ -123,7 +123,7 @@ example :
 
 /-- info: Try this:
   [apply] (
-    refine MonadAttach.forall_support_of_wp _ _ ?_
+    rw [MonadAttach.forall_support_iff_wp]
     open scoped Std.WP MonadAttach.DemonicSpec MonadAttach.DemonicWP in vcgen +jp -errorOnMissingSpec) -/
 #guard_msgs in
 example (p : FreeM P Nat) (h : ∀ n ∈ support p, n ≤ 8) :
@@ -135,7 +135,7 @@ example (p : FreeM P Nat) (h : ∀ n ∈ support p, n ≤ 8) :
 -- The suggestion above must also elaborate when pasted into a proof.
 example (p : FreeM P Nat) (h : ∀ n ∈ support p, n ≤ 8) :
     ∀ n ∈ support (do let a ← p; pure (a + 1) : FreeM P Nat), n ≤ 9 := by
-  refine MonadAttach.forall_support_of_wp _ _ ?_
+  rw [MonadAttach.forall_support_iff_wp]
   open scoped Std.WP MonadAttach.DemonicSpec MonadAttach.DemonicWP in
     vcgen +jp -errorOnMissingSpec
   grind
@@ -167,3 +167,15 @@ example (n : Nat) :
   pvcgen [successor] simp [Nat.add_zero] with finish
 
 end
+
+/-! ## A reducible family of signatures -/
+
+private abbrev signature {ι : Type} (B : ι → Type) : PFunctor := ⟨ι, B⟩
+
+example {ι α β : Type} {B : ι → Type} (x : OptionT (FreeM (signature B)) α)
+    (f : α → OptionT (FreeM (signature B)) β) (p : α → Prop) (q : β → Prop)
+    (hx : ∀ o ∈ support x.run, ∃ a, o = some a ∧ p a)
+    (hf : ∀ a, p a → ∀ o ∈ support (f a).run, ∃ b, o = some b ∧ q b) :
+    ∀ o ∈ support (x >>= f).run, ∃ b, o = some b ∧ q b := by
+  pvcgen +errorOnMissingSpec
+  all_goals grind

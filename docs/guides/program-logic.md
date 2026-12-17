@@ -327,8 +327,11 @@ for these sets and `PolyFun.Control.Do.Expectation` for the event rules.
 Acknowledge core's experimental tactic at the call site with `set_option experimental.vcgen true`.
 
 For a triple or a weakest precondition, `pvcgen` uses the interpretation in the statement.
-For `∀ a ∈ MonadAttach.support x, p a`, it proves the demonic weakest precondition with the
-opaque rules and base instance in scope. It shares continuations with `+jp`. An event bound uses
+For `∀ a ∈ MonadAttach.support x, p a`, use `rw [MonadAttach.forall_support_iff_wp]`
+and call `vcgen +jp` with `Std.WP`, `MonadAttach.DemonicSpec` and
+`MonadAttach.DemonicWP` open. This works even when the signature of a free program
+is given by a reducible definition. The optional tactic performs this rewrite and
+opens the scopes for the duration of the call. It shares continuations with `+jp`. An event bound uses
 `wp_goal`. Use `pvcgen?` to see the corresponding script. It includes any bridge and the core call.
 The caller selects any additional simplification, including `wp_norm`.
 
