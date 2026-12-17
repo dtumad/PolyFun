@@ -315,6 +315,14 @@ for proofs that end in `grind`. Leave this scope closed to diagnose missing spec
 
 ### Generating conditions for programs and their outputs
 
+Start with `vcgen` on a triple. For an event bound, `simp only [wp_goal]` first
+turns the bound into a triple. Use `simp only [wp_norm]` after generation to simplify
+the assertion language. An equality of expectations calls for a different operation.
+`simp only [wp_eval]` uses the equations of an exact interpretation and ordinary
+control-flow equations. It never runs a generator. Import `PolyFun.Control.Do.Normalization`
+for these sets and `PolyFun.Control.Do.Expectation` for the event rules.
+[Examples](../../PolyFunTest/Do/Expectation.lean) use just these library imports and core.
+
 `import PolyFunTactic` adds `pvcgen`. This optional library depends on PolyFun.
 Acknowledge core's experimental tactic at the call site with `set_option experimental.vcgen true`.
 

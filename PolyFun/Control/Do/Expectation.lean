@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+public import PolyFun.Control.Do.Normalization.Attr
 public import PolyFun.Control.Monad.Algebra.WP
 public import PolyFun.Control.Monad.Measure.Expectation
 
@@ -195,6 +196,13 @@ theorem event_one_iff [LawfulMonad m] (x : m Prop) :
     prEvent x = 1 ↔ Triple x 1 (Set.indicator {True} 1) Lean.Order.bot := by
   rw [← le_event_iff]
   exact ⟨fun h => h.ge, fun h => le_antisymm (prEvent_le_one _) h⟩
+
+attribute [wp_goal low] le_event_iff event_one_iff
+
+/-- The exception postcondition is immaterial for the expectation algebra. -/
+@[wp_eval low] theorem event_eq_wp [LawfulMonad m] (x : m Prop) :
+    prEvent x = wp x (Set.indicator {True} 1) Lean.Order.bot :=
+  event_wp x _
 
 end Lower
 end ExpectationWP
