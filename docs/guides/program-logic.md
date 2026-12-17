@@ -340,6 +340,11 @@ The [examples](../../PolyFunTest/Do/Pvcgen.lean) include two interpretations of 
 resumption transported from interaction trees. For a run of a transformer, rewrite the
 weakest precondition with `StateT.wp_run_eq` or `ReaderT.wp_run_eq` to expose its initial state.
 
+The optional `pvcgen_or_eval` abbreviation expands to
+`first | pvcgen | simp only [wp_eval]`. It keeps residual goals after successful
+generation. It also catches generation errors, so use a separate `pvcgen` or
+`simp only [wp_eval]` when diagnosing a missing specification.
+
 ## Normalizing verification conditions
 
 `vcgen` leaves its verification conditions in the assertion vocabulary of core's `Std.WP`. That

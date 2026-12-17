@@ -131,3 +131,8 @@ def expand (stx : Syntax) : TacticM (TSyntax `tactic) := do
     Meta.Tactic.TryThis.addSuggestion stx replay
 
 end PolyFun.Pvcgen
+
+/-- Try verification first. If generation fails, evaluate both sides of the goal instead.
+This choice applies only to a bare call. A successful generator keeps its conditions. -/
+macro "pvcgen_or_eval" : tactic =>
+  `(tactic| first | pvcgen | simp only [wp_eval])

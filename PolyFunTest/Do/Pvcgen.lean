@@ -7,6 +7,7 @@ Authors: Devon Tuma
 module
 
 public import PolyFunTactic
+public import PolyFun.Control.Do.Expectation
 public import PolyFun.PFunctor.Free.Do
 public import PolyFun.ITree.Resumption
 public import PolyFun.ITree.WP.Upstream
@@ -165,5 +166,23 @@ example (n : Nat) :
 example (n : Nat) :
     ⦃ True ⦄ (successor n : FreeM P Nat) ⦃ fun r => r + 0 = n + 1 ⦄ := by
   pvcgen [successor] simp [Nat.add_zero] with finish
+
+end
+
+section
+open scoped ExpectationWP.Lower
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] [EvalDistSemantics m]
+    [LawfulEvalDistSemantics m]
+
+example : prEvent (pure False : m Prop) = 0 := by
+  fail_if_success pvcgen
+  pvcgen_or_eval
+  simp
+
+example (x : FreeM P Nat) (h : ∀ n ∈ support x, n < 8) :
+    ∀ n ∈ support x, n ≤ 8 := by
+  pvcgen_or_eval
+  grind
 
 end
