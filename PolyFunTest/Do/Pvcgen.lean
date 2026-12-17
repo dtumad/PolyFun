@@ -148,3 +148,22 @@ example {α β : Type}
     ∀ o ∈ support (ob >>= oc).run, ∃ a, o = some a ∧ p a := by
   pvcgen
   all_goals grind
+
+/-! ## Core configuration and stop conditions -/
+
+section
+open scoped PFunctor.FreeM.DemonicWP
+
+private def successor (n : Nat) : FreeM P Nat := pure (n + 1)
+
+example (n : Nat) :
+    ⦃ True ⦄ (do let x ← successor n; pure (x + 1) : FreeM P Nat) ⦃ fun r => r = n + 2 ⦄ := by
+  pvcgen [successor] until successor _
+  unfold successor
+  vcgen
+
+example (n : Nat) :
+    ⦃ True ⦄ (successor n : FreeM P Nat) ⦃ fun r => r + 0 = n + 1 ⦄ := by
+  pvcgen [successor] simp [Nat.add_zero] with finish
+
+end
