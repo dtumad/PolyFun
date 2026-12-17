@@ -21,3 +21,4 @@ public import PolyFunFrontier.Realizability.MultiTape
 public import PolyFunFrontier.Realizability.MultiTape.Loop
 public import PolyFunFrontier.ToCslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Dependent
 public import PolyFunFrontier.ToCslibFrontier.Computability.Machines.Turing.MultiTape.Complexity.PolyTime.Sigma
+public import PolyFunFrontier.ToCslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder.Dependent

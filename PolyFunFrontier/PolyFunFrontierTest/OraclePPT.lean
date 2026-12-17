@@ -9,6 +9,7 @@ module
 public import PolyFunFrontier.PFunctor.Handler.Stateful.OraclePPT
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Length
 import CslibFrontier.Computability.Machines.Turing.MultiTape.ResourceBounds.Polynomial.Automation
+import CslibFrontier.Tactic.RealizePPT
 
 /-!
 # Strict oracle PPT for a program and a package indexed by a parameter
@@ -22,7 +23,8 @@ list.
 `logged_isOraclePPT` runs it against the package, with `IsOraclePPTAlong.run_stateful`: every
 hypothesis is met, with `n` written in unary, and the list grows at each call by the framed word of
 the query. No hypothesis is left open, so the theorem is not vacuous for types that grow with the
-parameter. `both_isUniform` puts two interfaces with replies of different lengths on one program.
+parameter. `both_isUniform` puts two interfaces with replies of different lengths on one program,
+and `challenge_isUniform` reads pairs and an optional pair of growing lengths.
 
 The example fails if the rules come to need types that do not depend on the parameter, if the
 closure theorem needs a bound on the replies of the imported interface, or if a package can no
@@ -111,5 +113,24 @@ theorem both_isUniform :
       (fun n => (bitStrings n n).sum (bitStrings n 1))
       fun n => encSum (encBitString n) (encBitString n) :=
   block_isUniform.sum (isUniform_bitStrings .id' (.const 1))
+
+theorem double_polyTime : ComputableInPolyTime (fun n => 2 * n) encUnary encUnary := by
+  realize_ppt
+
+/-- The codecs of a challenge oracle, which takes two `n`-bit messages and returns a ciphertext of
+`2 * n` bits with an `n`-bit tag, or nothing. -/
+@[expose] noncomputable def challenge (n : ℕ) : BoundedCodec Unit (BitString n × BitString n)
+    fun _ => Option (BitString (2 * n) × BitString n) :=
+  ofDecoders (input := encUnary) (.prod (.bitString .id') (.bitString .id'))
+    (.option (.prod (.bitString double_polyTime) (.bitString .id')))
+    (fun n => 5 * n + 2) (fun n r => by
+      cases r
+      · simp
+      · simp
+        omega) n
+
+theorem challenge_isUniform :
+    IsUniform encUnary encUnit challenge fun n => encProd (encBitString n) (encBitString n) :=
+  isUniform_ofDecoders _ _ _ (by realize_ppt)
 
 end PolyFunFrontierTest.OraclePPT

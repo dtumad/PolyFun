@@ -9,6 +9,7 @@ module
 
 public import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.BitString
 public import PolyFunFrontier.PFunctor.Free.OraclePPT
+public import PolyFunFrontier.ToCslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Decoder.Dependent
 import CslibFrontier.Computability.Machines.Turing.MultiTape.Encodings.Length
 import CslibFrontier.Tactic.PolyTime
 import CslibFrontier.Tactic.RealizePPT
@@ -25,25 +26,27 @@ A strict PPT family of programs needs one machine that serves the codecs of all 
 query of a request, computes how many bits of a reply to read, and decodes a reply. The rule for one
 call is `IsOraclePPTAlong.call`.
 
-Three constructions cover the interfaces that security games use. `BoundedCodec.ofWord` sends a
-query as its own word. `BoundedCodec.bitStrings n w` is the interface of `n`-bit queries and `w`-bit
-replies, uniform when both lengths are computed in unary from the input. `BoundedCodec.sum` puts two
-interfaces on disjoint channels, so a program may call several oracles, each with its own type of
-reply.
+The constructions below cover the interfaces that security games use. `BoundedCodec.ofWord` sends a
+query as its own word. `BoundedCodec.ofDecoders` is the case where decoders read the queries and
+replies (`Turing.MultiTapeTM.DDecoder`). Their types may depend on the input, as pairs and optional
+values of bit strings do. `BoundedCodec.bitStrings n w` is the interface of `n`-bit queries
+and `w`-bit replies, uniform when both lengths are computed in unary from the input.
+`BoundedCodec.sum` puts two interfaces on disjoint channels, so a program may call several oracles,
+each with its own type of reply.
 
 ## Main definitions
 
 * `PFunctor.BoundedCodec`: a codec with a reply decoder that reads boundedly many bits.
 * `PFunctor.BoundedCodec.IsUniform`: one machine serves a family of codecs.
-* `PFunctor.BoundedCodec.ofWord`, `bitStrings`, `sum`: codecs for word queries, for bit strings, and
-  for two interfaces at once.
+* `PFunctor.BoundedCodec.ofWord`, `ofDecoders`, `bitStrings`, `sum`: codecs for word queries, from
+  decoders, for bit strings, and for two interfaces at once.
 
 ## Main statements
 
 * `PFunctor.IsOraclePPTAlong.call`: one typed call is strict oracle PPT.
 * `PFunctor.BoundedCodec.IsUniform.comp`: uniformity moves along a polynomial-time map of inputs.
-* `PFunctor.BoundedCodec.isUniform_ofWord`, `isUniform_bitStrings`, `IsUniform.sum`: the three
-  constructions are uniform.
+* `PFunctor.BoundedCodec.isUniform_ofWord`, `isUniform_ofDecoders`, `isUniform_bitStrings`,
+  `IsUniform.sum`: the constructions are uniform.
 -/
 
 public section
@@ -178,6 +181,38 @@ theorem isUniform_ofWord {c : ∀ x, BoundedCodec Unit (Q x) (R x)}
   cap := hcap
   decodeReply := hdecode
 
+/-! ## Codecs from decoders -/
+
+/-- The codecs on one channel that write queries and replies in given encodings and read them by
+given decoders. A request whose word is not the word of a query carries none. -/
+@[expose] def ofDecoders {R : X → Type} {encR : ∀ x, R x ↪ List Bool} (D : DDecoder input encQ)
+    (D' : DDecoder input encR) (cap : X → ℕ) (hcap : ∀ x r, (encR x r).length ≤ cap x) (x : X) :
+    BoundedCodec Unit (Q x) fun _ => R x :=
+  ofWord (encQ x) (fun w => if encQ x (D.decode x w) = w then some (D.decode x w) else none)
+    (fun w q => by
+      split_ifs with h
+      · simp only [Option.some.injEq]
+        exact ⟨fun hq => hq ▸ h, fun hq => hq ▸ D.decode_enc x q⟩
+      · simp only [false_iff]
+        rintro rfl
+        exact h (by rw [D.decode_enc]))
+    (fun _ => encR x) (fun _ => cap x) (fun _ => D'.decode x) (fun _ => D'.decode_enc x)
+    fun _ => hcap x
+
+/-- Codecs from decoders are uniform when the bound on the length of a reply is computed in unary
+from the input in polynomial time. -/
+theorem isUniform_ofDecoders {R : X → Type} {encR : ∀ x, R x ↪ List Bool}
+    (D : DDecoder input encQ) (D' : DDecoder input encR) {cap : X → ℕ}
+    (hcap : ∀ x r, (encR x r).length ≤ cap x) (hunary : ComputableInPolyTime cap input encUnary) :
+    IsUniform input encUnit (ofDecoders D D' cap hcap) encQ := by
+  refine isUniform_ofWord (fun _ _ => rfl) ?_ (hunary.comp (.sigmaFst _ _))
+    (D'.computable.comp (φ := fun z : (Σ x, Q x) × List Bool => (z.1.1, z.2))
+      (((ComputableInPolyTime.sigmaFst _ _).comp (.fst _ _)).prod (.snd _ _)))
+  have hword : ComputableInPolyTime (fun z : X × List Bool => encQ z.1 (D.decode z.1 z.2))
+    (encProd input encBits) encBits := D.computable
+  refine (hword.decide_eq' (.snd _ _)).of_enc_eq fun z => congrArg encBool ?_
+  by_cases h : encQ z.1 (D.decode z.1 z.2) = z.2 <;> simp [ofDecoders, ofWord, h]
+
 /-! ## Bit strings -/
 
 /-- `n`-bit queries with `w`-bit replies, on one channel. A reply word is read up to `w` bits, and
@@ -188,14 +223,6 @@ padded with zeros when it is shorter. -/
   decodeReply _ := BitString.ofList w
   decodeReply_encodeReply _ r := BitString.ofList_ofFn r
   length_encodeReply_le _ r := by simp [OracleCodec.bitStrings]
-
-/-- Reading `w` bits of a word as a bit string, with `w` computed in unary from the input. -/
-theorem dcomputableInPolyTime_ofList {w : X → ℕ} {word : X → List Bool}
-    (hw : ComputableInPolyTime w input encUnary) (hword : ComputableInPolyTime word input encBits) :
-    DComputableInPolyTime (fun x => BitString.ofList (w x) (word x)) input
-      fun x => encBitString (w x) :=
-  ((hword.bitsAppend ((ComputableInPolyTime.bitsReplicate false).comp hw)).bitsTakeWithInput
-    hw).of_enc_eq fun x => congrArg encBits (BitString.ofFn_ofList_eq_take (w x) (word x))
 
 /-- The codecs of `n x`-bit queries and `w x`-bit replies are uniform when both lengths are computed
 in unary from the input in polynomial time. -/
