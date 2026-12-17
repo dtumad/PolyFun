@@ -350,6 +350,14 @@ postcondition with `pvcgen using mid`. Finish the resulting conditions with ordi
 The [examples](../../PolyFunTest/Do/Pvcgen.lean) include two interpretations of the same
 resumption transported from interaction trees.
 
+## Transformer runs
+
+Import `PolyFun.Control.Do.Run`. When the program in a weakest precondition is
+`x.run s`, use `rw [StateT.wp_run_eq]` to expose the stateful program to `vcgen`.
+The postcondition still sees the final state. Use `ReaderT.wp_run_eq` for a
+read-only environment. The [examples](../../PolyFunTest/Do/Transformers.lean)
+use the interpretation of `Id`. The equations work with any base interpretation.
+
 ## Normalizing verification conditions
 
 `vcgen` leaves its verification conditions in the assertion vocabulary of core's `Std.WP`. That
