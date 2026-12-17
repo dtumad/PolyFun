@@ -232,7 +232,8 @@ theorem sum {δ : (Σ x, γ x ⊕ α x) → Type} {encD : ∀ y, δ y ↪ List B
       (fun y => encD ⟨y.1, .inl y.2⟩) fun y => f ⟨y.1, .inl y.2⟩)
     (hr : IsOraclePPTAlong (fun y : Σ x, α x => W y.1) (encSigma input encA)
       (fun y => encD ⟨y.1, .inr y.2⟩) fun y => f ⟨y.1, .inr y.2⟩) :
-    IsOraclePPTAlong (fun y => W y.1) (encSigma input fun x => encSum (encC x) (encA x)) encD f := by
+    IsOraclePPTAlong (fun y => W y.1) (encSigma input fun x => encSum (encC x) (encA x)) encD
+      f := by
   refine (IsOraclePPTOn.sumElim
     (DComputableInPolyTime.sumMk (.sigmaFst input fun x => encSum (encC x) (encA x)) .snd)
     (IsOraclePPTOn.preprocess hl (ComputableInPolyTime.snd _ _))
