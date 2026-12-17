@@ -113,12 +113,14 @@ concrete steps that takes the place of label equality.
 - `obsEq_of_isStrongSimulation` then reuses
   `behavior_eq_of_isSimulation` to obtain equality of behavior trees.
 
-The label of a dynamical-system transition records its move, so the projected system is
-deterministic for each label. `obsEq_of_forall_bisimilarityApprox` therefore recovers equality of
+Each label in `DynSystem.toLTS` records the move, so this projection is deterministic
+for each label. `obsEq_of_forall_bisimilarityApprox` therefore recovers equality of
 behaviour trees from agreement at every finite depth, including for infinite direction types.
 
-The adapter contains no second coinduction proof; terminal-coalgebra finality
-remains the single behavioural-equality principle.
+Terminal-coalgebra finality remains the sole behavioural-equality principle for this adapter.
+
+For a machine with a chosen event map, [`DynSystem.Labeled.eventLTS`](execution.md#cutting-a-labeled-trace)
+records just the emitted event. Two moves can emit the same event and lead to different states.
 
 ## Interaction trees
 

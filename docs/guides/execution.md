@@ -19,6 +19,7 @@ proves that a second input list can be run from the first list's final state.
 | Use CSLib's and Mathlib's automata theory | `MooreMachine.toFLTS`, `DeterministicAutomaton.toDA`, `toFinAcc`, `toDFA` | `PolyFun.PFunctor.Dynamical.Automata` |
 | Use the book's named systems: memoryless machines, halting automata, graphs | `MooreMachine.memoryless`, `MooreMachine.toHalting`, `HaltingAutomaton.Accepts`, `PFunctor.emanation`, `DynSystem.ofGraph` | `PolyFun.PFunctor.Dynamical.Basic`, `PolyFun.PFunctor.Dynamical.Run` |
 | Describe arbitrary prefixes and continuing runs | `DynSystem.Prefix`, `Run` | `PolyFun.PFunctor.Dynamical.Run` |
+| Split a list of events at a shared state | `DynSystem.Labeled.Trace.append_iff`, `Trace.split` | `PolyFun.PFunctor.Dynamical.Trace` |
 | Initialize a return-capable machine | `DynSystem.DynComputation` | `PolyFun.PFunctor.Dynamical.DynComputation` |
 | Interpret a finite query budget | `DynComputation.runWith`, `ImplementsWithin` | `PolyFun.PFunctor.Dynamical.DynComputation.Bounded` |
 | Run a finite query budget one step at a time | `DynComputation.stutterStep`, `result?`, `Nat.iterateM`, `map_result?_iterateM_stutterStep` | `PolyFun.PFunctor.Dynamical.DynComputation.Iterate` |
@@ -27,6 +28,23 @@ proves that a second input list can be run from the first list's final state.
 | Run successive chunks through Lean IO | `DynComputation.runIO` | `PolyFun.PFunctor.Dynamical.DynComputation.IO` |
 | Prove safety or simulation | `SafetySpec`, `IsSimulation` | `PolyFun.PFunctor.Dynamical.Safety`, `PolyFun.PFunctor.Dynamical.Simulation` |
 | Refine one system by another and translate its runs | `IsForwardSimulation`, `IsSafetyRefinement`, `ForwardSimulation.mapRun` | `PolyFun.PFunctor.Dynamical.Refinement` |
+
+## Cutting a labeled trace
+
+For a labeled system `m`, `m.Trace s events t` records one event per step from `s` to `t`.
+Use `Trace.cons_iff` to recover a direction that emitted the first event and a trace from
+its successor. An empty trace forces `s = t`.
+
+Use `Trace.append_iff` to verify two segments together. The trace
+`m.Trace s (first ++ second) t` holds exactly when some state `mid` satisfies both
+`m.Trace s first mid` and `m.Trace mid second t`. Given a trace `h` and an index `n`,
+`h.split n` gives such a state for `events.take n` and `events.drop n`.
+A cut past the end leaves an empty suffix. Several directions can emit the same event,
+so the intermediate state need not be unique.
+
+[The CSLib connection](../../PolyFun/PFunctor/Dynamical/Trace.lean) lets you use its
+transition laws directly. `Labeled.trace_iff_mTr` identifies the trace with
+`m.eventLTS.MTr s events t` at the same endpoints and with the same event list.
 
 ## Two kinds of state
 

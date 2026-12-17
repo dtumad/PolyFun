@@ -12,8 +12,8 @@ public import PolyFun.PFunctor.Dynamical.Trace
 # Ordinary-import canaries for composed orbits and labeled traces
 
 A counter emits its current value at each step. Through ordinary imports, its orbits join and
-split, `Prefix.append` reduces by its public equations, and its labeled traces concatenate and
-project to counted reachability. A system with independent state, position, direction and
+split, `Prefix.append` reduces by its public equations, and its labeled traces concatenate,
+split and project to counted reachability. A system with independent state, position, direction and
 event universes checks that the statements do not tie them together.
 -/
 
@@ -62,6 +62,28 @@ example (n : ℕ) : labeled.Trace n [] n := Labeled.Trace.nil (m := labeled) n
 
 example (trace : labeled.Trace 0 [0, 1] 2) : counter.ReachableIn 2 0 2 := trace.reachableIn
 
+/-! ## Event labels and directions
+
+The counter must reject an incorrect first event even when the endpoint is reachable
+in one step. The second machine checks that two directions can emit the same event. -/
+
+example : ¬ labeled.Trace 0 [1] 1 := by
+  intro trace
+  obtain ⟨_, label, _⟩ := Labeled.Trace.cons_iff.mp trace
+  exact Nat.zero_ne_one label
+
+/-- Both choices emit the same event and set the next state to the chosen bit. -/
+abbrev choose : Labeled (purePower.{0, 0} Bool) where
+  State := Bool
+  toDynSystem := (fun _ => PUnit.unit) ⇆ fun _ b => b
+  Event := Unit
+  event _ _ := ()
+
+example : ¬ choose.eventLTS.Deterministic := by
+  intro unique
+  have step (b : Bool) : choose.eventLTS.Tr false () b := ⟨b, rfl, rfl⟩
+  cases unique.deterministic false () false true (step false) (step true)
+
 /-! ## Independent universes -/
 
 variable {p : PFunctor.{uA, uB}}
@@ -70,6 +92,14 @@ example (m : Labeled.{u, uA, uB, w} p) {s mid t : m.State} {first second : List 
     (left : m.Trace s first mid) (right : m.Trace mid second t) :
     m.Trace s (first ++ second) t :=
   left.append right
+
+-- A cut can exceed the trace length. The empty suffix must simplify to endpoint equality.
+example (m : Labeled.{u, uA, uB, w} p) {s t : m.State} {events : List m.Event}
+    (path : m.eventLTS.MTr s events t) (n : ℕ) (le : events.length ≤ n) :
+    m.Trace s (events.take n) t := by
+  obtain ⟨mid, left, right⟩ := (Labeled.trace_iff_mTr.mpr path).split n
+  have endpoint : mid = t := by simpa [List.drop_of_length_le le] using right
+  exact endpoint ▸ left
 
 example {S : Type u} (s : DynSystem S p) {m n : ℕ} {st st' : S}
     (h : s.ReachableIn (n + m) st st') :

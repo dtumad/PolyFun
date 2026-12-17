@@ -100,7 +100,11 @@ The implementation and its cardinality theorem use only Mathlib.
 - **Transition systems:** `Control.LTS.toLts` forgets the polynomial witness
   move. Generic relational simulation and finite-trace results use CSLib;
   dependent response witnesses and delay semantics remain explicit in PolyFun.
-  See [bisimulation](../guides/bisimulation.md).
+  For [labeled orbits](../guides/execution.md#cutting-a-labeled-trace),
+  `DynSystem.Labeled.eventLTS` projects each chosen direction to its event.
+  `trace_iff_mTr` transports CSLib's `MTr` laws for empty lists, leading events and
+  concatenation to the orbit relation. See [bisimulation](../guides/bisimulation.md)
+  for the projection that records the move itself.
 - **Temporal reasoning:** reuse the pinned temporal operators and prove
   application-specific fairness statements over the chosen event/ticket model.
   The ticket-predicate characterizations stay beside `ProcessOver.Ticketed`.
