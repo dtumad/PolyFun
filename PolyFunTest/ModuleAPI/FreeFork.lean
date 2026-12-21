@@ -6,6 +6,7 @@ Authors: Devon Tuma
 
 module
 
+import PolyFun.PFunctor.Free.Cursor.AtCall
 import PolyFun.PFunctor.Free.Measure.Fork
 
 /-!
@@ -31,6 +32,15 @@ open scoped ENNReal
 section Bodies
 
 variable {P : PFunctor.{uA, uB}} {α : Type v}
+
+example [DecidableEq P.A] {a : P.A} {x : FreeM P α} {n : ℕ} {p : Path x}
+    (loc : Cursor.Located a x p n) :
+    (Path.cut x (Cursor.atCall a n) p).rerun = FreeM.map Cursor.ForkView.toForked loc.fork :=
+  loc.rerun_cut
+
+noncomputable example [DecidableEq P.A] (a : P.A) (x : FreeM P α) (n : ℕ) :
+    Cursor.Occurrence a x n ≃ {c : Cursor x // Cursor.atCall a n c = true} :=
+  Cursor.Occurrence.equivAtCall a x n
 
 example (a : P.A) (next : P.B a → FreeM P α) :
     forkUntil (FreeM.liftBind a next) (fun _ => true) =

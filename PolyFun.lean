@@ -424,6 +424,7 @@ public import PolyFun.PFunctor.Free.Cost.Tactic
 public import PolyFun.PFunctor.Free.Cost.Value
 public import PolyFun.PFunctor.Free.Cursor
 public import PolyFun.PFunctor.Free.Cursor.Append
+public import PolyFun.PFunctor.Free.Cursor.AtCall
 public import PolyFun.PFunctor.Free.Cursor.Calls
 public import PolyFun.PFunctor.Free.Cursor.Counts
 public import PolyFun.PFunctor.Free.Cursor.Fork
