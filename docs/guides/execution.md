@@ -312,6 +312,10 @@ after the cut runs the prefix once and the rest twice (`withPath_bind_rerun_cut`
 run executes its effects again. `Cursor.atCall target n` is the rule that stops before call `n` of
 one operation, and `Cursor.atCallOf charged n` stops before call `n` of a set of operations
 ([calls](../../PolyFun/PFunctor/Free/Cursor/Calls.lean)). A rule decides from the prefix alone.
+For a completed path, `Path.cutAtCallOf charged program n path` counts down as it walks the
+path. `Path.cutAtCallOf_eq_cut` identifies both the stopping cursor and the remaining path
+with the generic cut. At a missing call the residual is a leaf. `Path.Forked.exists_of_map`
+pulls both paths back through a result map, preserving the prefix and the next request.
 `FreeM.runUntil` is a different operation: it runs a program through a handler that may decline
 a call, with the handler's state
 ([pausing runs](../../PolyFun/PFunctor/Handler/Charge.lean)). The definitions and laws are in

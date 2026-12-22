@@ -26,6 +26,7 @@ them.
 ## Main definitions
 
 * `PFunctor.FreeM.Cursor.atCallOf`: the rule that stops before call `n` of a set of operations.
+* `PFunctor.FreeM.Path.cutAtCallOf` finds that call in a complete path in one traversal.
 * `PFunctor.FreeM.CallsExactly`: every run of a program makes a given number of calls of a set of
   operations.
 * `PFunctor.FreeM.wpFoldHead`: the value of a program whose first request is read by one
@@ -171,6 +172,52 @@ theorem occurrencesOf_trace_down_of_not {a : P.A} (h : ¬ charged a) {next : P.B
   TraceList.occurrencesOf_cons_of_neg charged h answer cursor.trace
 
 end Cursor
+
+namespace Path
+
+variable (charged : P.A → Prop) [DecidablePred charged]
+
+/-- Cut a path just before the zero-based `n`th charged call, or at the end if there are
+too few such calls. Carrying the remaining count avoids rescanning the prefix. -/
+@[expose] def cutAtCallOf : (program : FreeM P α) → ℕ → Path program → Pointed program
+  | .pure x, _, p => ⟨Cursor.root (FreeM.pure x), p⟩
+  | .liftBind a next, n, ⟨b, p⟩ =>
+    if charged a then
+      match n with
+      | 0 => ⟨Cursor.root (FreeM.liftBind a next), (⟨b, p⟩ : Path (FreeM.liftBind a next))⟩
+      | k + 1 => (cutAtCallOf (next b) k p).down b
+    else (cutAtCallOf (next b) n p).down b
+
+/-- The single traversal returns the same cursor and suffix as the stopping rule. -/
+theorem cutAtCallOf_eq_cut (program : FreeM P α) (n : ℕ) (p : Path program) :
+    cutAtCallOf charged program n p = cut program (Cursor.atCallOf charged n) p := by
+  induction program using FreeM.rec generalizing n with
+  | pure => rfl
+  | liftBind a next ih =>
+    obtain ⟨b, p⟩ := p
+    by_cases h : charged a
+    · cases n with
+      | zero =>
+        rw [cutAtCallOf, ite_eq_left h, cut_of_stop (Cursor.atCallOf_root_zero charged h next)]
+      | succ n =>
+        rw [cutAtCallOf, ite_eq_left h,
+          cut_of_not_stop (Cursor.atCallOf_root_succ charged n a next)]
+        simp only [ih, Cursor.atCallOf_down_succ charged h]
+    · rw [cut_of_not_stop (Cursor.atCallOf_root_of_not charged h n next)]
+      cases n <;> simp only [cutAtCallOf, ite_eq_right h, ih, Cursor.atCallOf_down_of_not charged h]
+
+/-- Counting only one operation implements the stopping rule for that operation. -/
+theorem cutAtCallOf_eq_cut_atCall [DecidableEq P.A] (target : P.A) (program : FreeM P α)
+    (n : ℕ) (p : Path program) :
+    cutAtCallOf (· = target) program n p = cut program (Cursor.atCall target n) p := by
+  rw [cutAtCallOf_eq_cut]
+  congr 1
+  funext c
+  unfold Cursor.atCallOf Cursor.atCall
+  cases head? c.residual <;> simp [TraceList.occurrences, TraceList.occurrencesOf]
+  rfl
+
+end Path
 
 /-! ## Programs that make a fixed number of calls -/
 
