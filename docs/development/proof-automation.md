@@ -51,6 +51,36 @@ agree, `bind_eq_bind` continues to `FreeM.lift a >>= k`. The same issue occurs w
   case split or the same `change`, look for the equation that removes it. Count the
   helper and its uses together. State the invariant of a real induction explicitly.
 
+## Check what happens when a premise is missing
+
+A useful default leaves a predictable residual goal when it cannot finish.
+Start with explicit `rw [lemma]`, `simp [lemma]` or `grind [lemma]`. Test a
+successful use, a nearby case missing one premise, and an unrelated goal in a
+context containing the same operators. For example, a supported fork gives a
+label but may end at a leaf. Check that evidence of divergence is needed to
+deduce a stop.
+
+* For `simp`, compare the expression that remains with the next lemma the caller
+  wants. Replacing a whole computation by a map can force a traversal under a
+  binder. Prefer a rule for the observation, or leave the map equation explicit.
+  Check concrete indices too. A conditional rewrite may spend most of its time
+  trying to establish its premise.
+* For `grind`, check whether **every** match warrants the new fact. A failed
+  lookup can occur in a proof that never mentions a cut. Keep the implication
+  from a missing call to the head of the cut explicit, as in the
+  [cursor tests](../../PolyFunTest/ModuleAPI/FreeFork.lean). Similarly, adding a
+  success to a table increases its cardinality only at an untried position.
+  Use `grind [card_foundSet_update]` where that fact matters. Repeated append
+  projections can expose a whole tree of list equalities to the solver.
+* Run `#grind_lint inspect (min := 0) (detailed := 0)` followed by a theorem
+  name, for example `PFunctor.FreeM.choose_eq_of_mem_support_forkBy`.
+  It counts instantiations on synthetic goals. A single instance can still
+  introduce an expensive term. For a real goal, compare `#count_heartbeats` in
+  the same environment with and without the attribute. In a scratch section,
+  use `attribute [-grind] lemma` or `simp [-lemma]` to isolate one rule.
+  Check several input sizes for recursive structures. Keep the simple test that
+  protects the behavior in the library and the timing experiment outside it.
+
 ## Try the tactic that already understands the goal
 
 | Goal | First attempt | What to check |
@@ -78,3 +108,18 @@ Compare the cost of the proof with its callers using `#count_heartbeats` on the 
 toolchain. A shorter proof can still be expensive if it runs unrestricted search.
 When adding another example here, give the failing expression, the chosen normal
 form and the ordinary-import test that distinguishes them.
+
+## Further reading
+
+* The Lean reference explains [normal forms and import boundaries](https://lean-lang.org/doc/reference/latest/The-Simplifier/Simp-Normal-Forms/)
+  and [selecting patterns for `grind`](https://lean-lang.org/doc/reference/latest/The--grind--tactic/Annotating-Libraries-for--grind/).
+  The latter gives examples of multi-patterns and constraints.
+* The [Mathlib guide to `simp`](https://leanprover-community.github.io/extras/simp.html)
+  discusses rewrite direction and dependencies between proof steps.
+  [Yaël Dillies and Paul Lezeau](https://leanprover-community.github.io/blog/posts/simp-made-simple/)
+  explain when the simplifier visits a parent and its children.
+* The [Lean 4.26 release notes](https://lean-lang.org/doc/reference/latest/releases/v4.26.0/)
+  introduce `#grind_lint`. Its [command documentation](https://github.com/leanprover/lean4/blob/v4.37.0/src/lean/Init/Grind/Lint.lean)
+  describes the artificial goals and reporting thresholds in Lean 4.37.
+
+Sources checked 2026-12-23.

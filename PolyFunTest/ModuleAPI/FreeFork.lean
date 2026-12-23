@@ -143,6 +143,13 @@ example (choose : α → Option ℕ) (r : Path.Forked x)
 
 example (p : Path x) (h : Cursor.locateAt? a x p n = none) :
     ¬ Cursor.atCall a n (Path.cut x (Cursor.atCall a n) p).1 := by
-  grind
+  grind [Cursor.head?_cut_eq_none_of_locateAt?_eq_none]
+
+-- A path can end before the stop. Selection still follows from support.
+example (choose : α → Option ℕ) (stop : ℕ → Cursor x → Bool) (r : Path.Forked x)
+    (h : some (n, r) ∈ MonadAttach.support (forkBy x choose stop)) :
+    choose (output x r.fst) = some n := by
+  fail_if_success (have _ : stop n r.1 = true := by grind)
+  exact choose_eq_of_mem_support_forkBy h
 
 end
