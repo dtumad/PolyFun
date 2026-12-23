@@ -15,6 +15,11 @@ agree, `bind_eq_bind` continues to `FreeM.lift a >>= k`. The same issue occurs w
   `simp [head?_liftBind]` leaves a bind, the child simplified before the parent.
   `simp [↓head?_liftBind]` visits the parent first. A caller who started with
   `>>=` still needs an equation for the bind.
+* Check implicit parameters with `set_option pp.explicit true in`. For example,
+  `(assembleWith S sel a rest found).isSome` contains a `liftBind` in the type
+  of the selected node. A success rule can miss even when the printed goal looks
+  unchanged. Test `@[simp↓]` on the observation before adding a second lemma.
+  Here the caller only writes one form of `assembleWith`.
 * For a structural induction use `rw` or `simp only [freeM_unfold]`. For ordinary
   clients, look for compositional laws first. At the same universe, support uses
   `MonadAttach.support_bind` and `support_lift`. At separate universes it uses
@@ -36,8 +41,8 @@ agree, `bind_eq_bind` continues to `FreeM.lift a >>= k`. The same issue occurs w
   `forkBy` result gives the selected label. Only with divergence can we infer
   that the rule fired, since a path can end first. See the
   [ordinary-import tests](../../PolyFunTest/ModuleAPI/FreeFork.lean).
-  Try `grind [lemma]` first. Check the inferred patterns with `grind?` and inspect
-  instantiations before registering a rule. A forward rule should consume a
+  Try `grind [lemma]` first. Check what `grind?` uses. Inspect
+  instantiations with `set_option trace.grind.ematch.instance true in`. A forward rule should consume a
   distinctive hypothesis and avoid producing larger copies of its trigger.
 * Prefer a projection or a Boolean observation usable under arbitrary postconditions
   to a separate lemma for each particular indicator. Prove an equality of programs
