@@ -656,7 +656,6 @@ theorem foundSet_union_foundIn_cons {a : P.A} {G : P.B a → Type w}
 
 /-- A run that found something at an answer not tried before adds it to the answers that found
 something. -/
-@[grind =]
 theorem card_foundSet_update {a : P.A} {G : P.B a → Type w}
     (found : (b : P.B a) → Option (G b))
     {b : P.B a} (hb : found b = none) (o : Option (G b)) :
