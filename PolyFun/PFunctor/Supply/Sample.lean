@@ -152,7 +152,7 @@ namespace Supply
 /-- Appending supplies appends their answers at each position. -/
 instance : Append (Supply P) := ⟨fun s t a => s a ++ t a⟩
 
-@[simp, grind =] lemma append_apply (s t : Supply P) (a : P.A) : (s ++ t) a = s a ++ t a := rfl
+@[simp] lemma append_apply (s t : Supply P) (a : P.A) : (s ++ t) a = s a ++ t a := rfl
 
 @[simp] lemma empty_append (s : Supply P) : ∅ ++ s = s := rfl
 
@@ -237,7 +237,6 @@ lemma runOr_lift_bind_cons' {β : Type uB} (a : P.A) (next : P.B a → FreeM P �
   runOr_liftBind_cons _ _ _ _
 
 /-- An exhausted supply forwards every request and stays empty. -/
-@[simp, grind =]
 theorem runOr_empty (x : FreeM P α) :
     runOr x ∅ = FreeM.map (fun y => (y, ∅)) x := by
   induction x using FreeM.rec with
