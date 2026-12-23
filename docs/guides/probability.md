@@ -294,7 +294,10 @@ relates kernel comparison to function factorization for deterministic experiment
   of runs it made. At a request it runs below one answer drawn from `ν`; if that run found
   something it searches the other answers in a uniform order, and its state is the request
   dissected into the answers tried, with their results, and the answers not yet tried
-  ([McB08](../../REFERENCES.md)). It succeeds with the probability of the fold of
+  ([McB08](../../REFERENCES.md)). `search_step` exposes one draw from a nonempty pool.
+  `isSome_bind_assembleWith_eq` describes success before applying a postcondition, so
+  it also works for observations that include the number of runs. The finder succeeds with the
+  probability of the fold of
   `OpSpec.finder S ν` (`wpFold_find_success`). The results below the answers are a sampled supply
   read in the order of the draws, so the search is analysed by sampling first. For the display
   of sets of `k a` answers under uniform answers, the expected number of runs is at most the fold
