@@ -100,19 +100,19 @@ keeps the `Function.update` lemmas applicable below. -/
 /-- The dependent motive a supply's answer lists live over. -/
 private abbrev motive (P : PFunctor.{uA, uB}) : P.A → Type uB := fun a => List (P.B a)
 
-@[simp] lemma update_apply_self (s : Supply P) (a : P.A) (xs : List (P.B a)) :
+@[simp, grind =] lemma update_apply_self (s : Supply P) (a : P.A) (xs : List (P.B a)) :
     s.update a xs a = xs := Function.update_self (β := motive P) a xs s
 
 @[simp] lemma update_apply_of_ne (s : Supply P) (a : P.A) (xs : List (P.B a)) {b : P.A}
     (hb : b ≠ a) : s.update a xs b = s b := Function.update_of_ne (β := motive P) hb xs s
 
-@[simp] lemma takeAt_apply_self (s : Supply P) (a : P.A) (n : ℕ) :
+@[simp, grind =] lemma takeAt_apply_self (s : Supply P) (a : P.A) (n : ℕ) :
     s.takeAt a n a = (s a).take n := Function.update_self (β := motive P) a _ s
 
 @[simp] lemma takeAt_apply_of_ne (s : Supply P) (a : P.A) (n : ℕ) {b : P.A} (hb : b ≠ a) :
     s.takeAt a n b = s b := Function.update_of_ne (β := motive P) hb _ s
 
-@[simp] lemma addValues_apply_self (s : Supply P) {a : P.A} (us : List (P.B a)) :
+@[simp, grind =] lemma addValues_apply_self (s : Supply P) {a : P.A} (us : List (P.B a)) :
     s.addValues us a = s a ++ us := Function.update_self (β := motive P) a _ s
 
 @[simp] lemma addValues_apply_of_ne (s : Supply P) {a : P.A} (us : List (P.B a)) {b : P.A}
@@ -127,7 +127,8 @@ private abbrev motive (P : PFunctor.{uA, uB}) : P.A → Type uB := fun a => List
 lemma length_setAt (s : Supply P) (a : P.A) (n : ℕ) (u : P.B a) :
     (s.setAt a n u a).length = (s a).length := by simp
 
-@[simp] lemma cons_apply_self (s : Supply P) (a : P.A) (u : P.B a) : s.cons a u a = u :: s a :=
+@[simp, grind =]
+lemma cons_apply_self (s : Supply P) (a : P.A) (u : P.B a) : s.cons a u a = u :: s a :=
   Function.update_self (β := motive P) a _ s
 
 @[simp] lemma cons_apply_of_ne (s : Supply P) (a : P.A) (u : P.B a) {b : P.A} (hb : b ≠ a) :
@@ -141,6 +142,15 @@ lemma length_setAt (s : Supply P) (a : P.A) (n : ℕ) (u : P.B a) :
   by_cases hb : b = a
   · subst hb; simp
   · simp [hb]
+
+@[simp, grind =] lemma pop_eq_none_iff (s : Supply P) (a : P.A) :
+    s.pop a = none ↔ s a = [] := by
+  cases h : s a <;> simp [pop, h]
+
+@[simp, grind =] lemma pop_cons (s : Supply P) (a : P.A) (u : P.B a) :
+    (s.cons a u).pop a = some (u, s) := by
+  rw [pop, cons_apply_self]
+  exact congrArg (fun t => some (u, t)) (update_cons_self s a u)
 
 /-- Answers put in front at two different positions do not interact. -/
 lemma cons_cons_of_ne (s : Supply P) {a b : P.A} (h : a ≠ b) (u : P.B a) (v : P.B b) :

@@ -93,3 +93,26 @@ example (positions : List P.A) (x : FreeM P α) (i : P.A) (n : ℕ) {S : Set α}
 end Consumer
 
 end PolyFunTest.ModuleAPI.SupplySample
+
+section
+
+open PFunctor
+
+-- The stored answer is consumed once. Any further requests go to the handler.
+example {P : PFunctor.{uA, uB}} [DecidableEq P.A] {α : Type v} (a : P.A)
+    (next : P.B a → FreeM P α) (u : P.B a) :
+    Supply.runOr (FreeM.liftBind a next) ((∅ : Supply P).cons a u) =
+      FreeM.map (fun x => (x, ∅)) (next u) := by
+  simp
+
+example (next : Nat → FreeM (Bool y^ Nat) Bool) (s : Supply (Bool y^ Nat)) (u : Nat) :
+    Supply.runOr (FreeM.lift (P := Bool y^ Nat) true >>= next) (s.cons true u) =
+      Supply.runOr (next u) s := by
+  simp
+
+example {P : PFunctor.{uA, uB}} [DecidableEq P.A] (s : Supply P) (a : P.A)
+    (u : P.B a) (rest : Supply P) (h : (s.cons a u).pop a = some (u, rest)) :
+    rest = s ∧ (rest.takeAt a 0).pop a = none := by
+  grind
+
+end

@@ -152,7 +152,7 @@ namespace Supply
 /-- Appending supplies appends their answers at each position. -/
 instance : Append (Supply P) := ⟨fun s t a => s a ++ t a⟩
 
-@[simp] lemma append_apply (s t : Supply P) (a : P.A) : (s ++ t) a = s a ++ t a := rfl
+@[simp, grind =] lemma append_apply (s t : Supply P) (a : P.A) : (s ++ t) a = s a ++ t a := rfl
 
 @[simp] lemma empty_append (s : Supply P) : ∅ ++ s = s := rfl
 
@@ -205,7 +205,7 @@ result. -/
       | [] => FreeM.liftBind a fun u => runOr (next u) s
       | u :: us => runOr (next u) (s.update a us)
 
-@[simp] lemma runOr_pure (x : α) (s : Supply P) :
+@[simp, grind =] lemma runOr_pure (x : α) (s : Supply P) :
     runOr (pure x : FreeM P α) s = pure (x, s) := rfl
 
 lemma runOr_liftBind_of_nil {a : P.A} (next : P.B a → FreeM P α) {s : Supply P} (hs : s a = []) :
@@ -218,17 +218,36 @@ lemma runOr_liftBind_of_cons {a : P.A} (next : P.B a → FreeM P α) {s : Supply
   rw [runOr, hs]
 
 /-- A call at `a` takes the answer put in front there. -/
+@[freeM_unfold, grind =]
 lemma runOr_liftBind_cons (a : P.A) (next : P.B a → FreeM P α) (s : Supply P)
     (u : P.B a) : runOr (FreeM.liftBind a next) (s.cons a u) = runOr (next u) s := by
   rw [runOr_liftBind_of_cons next (cons_apply_self s a u), update_cons_self]
 
+@[simp, grind =]
+lemma runOr_lift_bind_cons (a : P.A) (next : P.B a → FreeM P α) (s : Supply P)
+    (u : P.B a) :
+    runOr ((FreeM.lift a).bind (α := no_index (P.B a)) next) (s.cons a u) = runOr (next u) s :=
+  runOr_liftBind_cons _ _ _ _
+
+@[simp, grind =]
+lemma runOr_lift_bind_cons' {β : Type uB} (a : P.A) (next : P.B a → FreeM P β)
+    (s : Supply P) (u : P.B a) :
+    runOr (Bind.bind (α := no_index (P.B a)) (FreeM.lift a) next) (s.cons a u) =
+      runOr (next u) s :=
+  runOr_liftBind_cons _ _ _ _
+
+/-- An exhausted supply forwards every request and stays empty. -/
+@[simp, grind =]
+theorem runOr_empty (x : FreeM P α) :
+    runOr x ∅ = FreeM.map (fun y => (y, ∅)) x := by
+  induction x using FreeM.rec with
+  | pure => rfl
+  | liftBind a k ih => rw [runOr_liftBind_of_nil k rfl, FreeM.map_liftBind]; simp only [ih]
+
 /-- Against the empty supply every call is made. -/
 theorem wpFold_runOr_empty {Φ : OpSpec P l} (post : α → l) : ∀ x : FreeM P α,
     FreeM.wpFold Φ (runOr x ∅) (fun z => post z.1) = FreeM.wpFold Φ x post
-  | .pure _ => rfl
-  | .liftBind a next => by
-      rw [runOr_liftBind_of_nil next rfl]
-      exact congrArg (Φ a) (funext fun u => wpFold_runOr_empty post (next u))
+  | x => by rw [runOr_empty, FreeM.wpFold_map']
 
 /-- Where the run against the supply succeeds, running with calls as a fallback makes no call
 and ends in the same place. -/
