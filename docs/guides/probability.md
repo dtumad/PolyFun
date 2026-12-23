@@ -364,7 +364,9 @@ relates kernel comparison to function factorization for deterministic experiment
   ([`Supply/Sample`](../../PolyFun/PFunctor/Supply/Sample.lean)).
   A supply holds a list of answers at each operation. `Supply.sample positions` samples one with
   a call for each listed position, and `Supply.runOr` runs a program against a supply and makes
-  the call once the list at a position is empty. The two ways of answering agree under every
+  the call once the list at a position is empty. For a call at `a`, `simp` consumes
+  the answer in `s.cons a u`. With an empty supply, `runOr_empty` gives the original
+  program paired with the empty remainder. The two ways of answering agree under every
   specification whose calls commute and whose unused calls keep each constant
   (`OpSpec.Commutative`, `OpSpec.Affine`, `wpFold_sample_bind_runOr`). Answers the program never
   reads are integrated out, so no bound on its calls is needed. Over countable answers and
