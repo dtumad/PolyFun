@@ -103,7 +103,14 @@ example {P : PFunctor.{uA, uB}} [DecidableEq P.A] {α : Type v} (a : P.A)
     (next : P.B a → FreeM P α) (u : P.B a) :
     Supply.runOr (FreeM.liftBind a next) ((∅ : Supply P).cons a u) =
       FreeM.map (fun x => (x, ∅)) (next u) := by
-  simp
+  simp [Supply.runOr_empty]
+
+-- An arbitrary computation stays under runOr until the caller requests the map.
+example {P : PFunctor.{uA, uB}} [DecidableEq P.A] {α : Type v}
+    (x : FreeM P α) (q : FreeM P (α × Supply P) → Prop) (h : q (Supply.runOr x ∅)) :
+    q (Supply.runOr x ∅) := by
+  fail_if_success simp
+  exact h
 
 example (next : Nat → FreeM (Bool y^ Nat) Bool) (s : Supply (Bool y^ Nat)) (u : Nat) :
     Supply.runOr (FreeM.lift (P := Bool y^ Nat) true >>= next) (s.cons true u) =

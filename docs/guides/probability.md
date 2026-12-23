@@ -365,8 +365,9 @@ relates kernel comparison to function factorization for deterministic experiment
   A supply holds a list of answers at each operation. `Supply.sample positions` samples one with
   a call for each listed position, and `Supply.runOr` runs a program against a supply and makes
   the call once the list at a position is empty. For a call at `a`, `simp` consumes
-  the answer in `s.cons a u`. With an empty supply, `runOr_empty` gives the original
-  program paired with the empty remainder. The two ways of answering agree under every
+  the answer in `s.cons a u`. For an empty supply, use `rw [Supply.runOr_empty]`
+  to pair the original program with the empty remainder. This step introduces a map
+  over an arbitrary computation, so it stays explicit. The two ways of answering agree under every
   specification whose calls commute and whose unused calls keep each constant
   (`OpSpec.Commutative`, `OpSpec.Affine`, `wpFold_sample_bind_runOr`). Answers the program never
   reads are integrated out, so no bound on its calls is needed. Over countable answers and
