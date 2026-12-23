@@ -118,6 +118,10 @@ Symptoms and fixes (see the Transparency Attributes section of
 
 ### `FreeM` nodes in simp normal form
 
+If a constructor rewrite works in `simp only` and disappears in `simp`, inspect `simp?`.
+The [normal forms and examples](proof-automation.md#choose-the-normal-form-first) cover
+both response universes and show when an observation needs two matching equations.
+
 Upstream simplification presents `liftBind a k` as `(FreeM.lift a).bind k`, or
 `FreeM.lift a >>= k` when the universes agree. Prefer compositional pure/bind/lift
 laws to node-specific normalization helpers. For a structural proof, select the

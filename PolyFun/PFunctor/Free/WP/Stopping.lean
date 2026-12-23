@@ -196,4 +196,23 @@ theorem some_mem_support_forkBy_iff {ι : Type w} (program : FreeM P α) (choose
     rw [hcut]
     exact ⟨forked.2.2, rfl⟩
 
+/-- The first output of a supported fork selected its label. -/
+@[grind →]
+theorem choose_eq_of_mem_support_forkBy {ι : Type w} {program : FreeM P α}
+    {choose : α → Option ι} {stop : ι → Cursor program → Bool} {i : ι}
+    {r : Path.Forked program} (h : some (i, r) ∈ MonadAttach.support (forkBy program choose stop)) :
+    choose (output program r.fst) = some i :=
+  ((some_mem_support_forkBy_iff _ _ _ _ _).mp h).1
+
+/-- Divergent paths came to a stop at a request. A terminal cut cannot separate them. -/
+@[grind →]
+theorem stop_of_mem_support_forkBy_of_diverges {ι : Type w} {program : FreeM P α}
+    {choose : α → Option ι} {stop : ι → Cursor program → Bool} {i : ι}
+    {r : Path.Forked program} (h : some (i, r) ∈ MonadAttach.support (forkBy program choose stop))
+    (hd : r.Diverges) : stop i r.1 = true := by
+  have hs := Path.stop_cut_or_head?_residual_cut program (stop i) r.fst
+  rw [((some_mem_support_forkBy_iff _ _ _ _ _).mp h).2] at hs
+  obtain ⟨_, _, _, _, _, he, -⟩ := r.exists_trace_eq_of_diverges hd
+  exact hs.resolve_right (by simp [he])
+
 end PFunctor.FreeM

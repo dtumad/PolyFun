@@ -315,13 +315,24 @@ def head? : FreeM P α → Option P.A
   | .pure _ => none
   | .liftBind a _ => some a
 
-@[simp]
+@[simp, grind =]
 theorem head?_pure (x : α) : head? (pure x : FreeM P α) = none :=
   rfl
 
+@[freeM_unfold, grind =]
 theorem head?_liftBind (a : P.A) (next : P.B a → FreeM P α) :
     head? (FreeM.liftBind a next) = some a :=
   rfl
+
+@[simp, grind =]
+theorem head?_lift_bind (a : P.A) (next : P.B a → FreeM P α) :
+    head? ((FreeM.lift a).bind (α := no_index (P.B a)) next) = some a :=
+  head?_liftBind a next
+
+@[simp, grind =]
+theorem head?_lift_bind' {β : Type uB} (a : P.A) (next : P.B a → FreeM P β) :
+    head? (Bind.bind (α := no_index (P.B a)) (FreeM.lift a) next) = some a :=
+  head?_liftBind a next
 
 /-- A path is cut where the rule holds, or it runs to its end. -/
 theorem Path.stop_cut_or_head?_residual_cut :
@@ -399,6 +410,16 @@ theorem atCall_root_pure (target : P.A) (n : ℕ) (x : α) :
     atCall target n (Cursor.root (pure x : FreeM P α)) = false :=
   decide_eq_false fun h => Option.some_ne_none target h.1.symm
 
+@[simp, grind =]
+theorem atCall_root_zero (target : P.A) (program : FreeM P α) :
+    atCall target 0 (Cursor.root program) = decide (head? program = some target) := by
+  simp [atCall]
+
+@[simp, grind =]
+theorem atCall_root_succ (target : P.A) (program : FreeM P α) (n : ℕ) :
+    atCall target (n + 1) (Cursor.root program) = false := by
+  simp [atCall]
+
 theorem atCall_root_self (target : P.A) (next : P.B target → FreeM P α) :
     atCall target 0 (Cursor.root (FreeM.liftBind target next)) = true :=
   decide_eq_true ⟨rfl, rfl⟩
@@ -433,12 +454,14 @@ theorem atCall_down_of_ne {a target : P.A} (h : a ≠ target) {next : P.B a → 
   rw [TraceList.occurrences_cons_of_ne h]
 
 /-- At a cursor where `atCall target n` holds, the residual program starts with `target`. -/
+@[grind →]
 theorem head?_residual_of_atCall {target : P.A} {n : ℕ} {program : FreeM P α}
     {cursor : Cursor program} (h : atCall target n cursor = true) :
     head? cursor.residual = some target :=
   (of_decide_eq_true h).1
 
 /-- A cursor at which `atCall target n` holds has `n` calls of `target` before it. -/
+@[grind →]
 theorem occurrences_trace_of_atCall {target : P.A} {n : ℕ} {program : FreeM P α}
     {cursor : Cursor program} (h : atCall target n cursor = true) :
     TraceList.occurrences target cursor.trace = n :=

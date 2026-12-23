@@ -8,6 +8,7 @@ module
 
 public import PolyFun.PFunctor.Free.Cursor.Calls
 import PolyFun.PFunctor.Free.Measure.Fork
+import PolyFun.PFunctor.Free.Cursor.AtCall
 
 /-!
 # Forks at a stopping rule through ordinary imports
@@ -111,3 +112,37 @@ example (r : Path.Forked (run.map fun _ => ())) :
   exact ⟨s, h, h'⟩
 
 end PolyFunTest.ModuleAPI.Numbered
+
+section
+open PFunctor PFunctor.FreeM
+
+variable {P : PFunctor.{uA, uB}} {α : Type v} [DecidableEq P.A] {x : FreeM P α}
+  {a : P.A} {n : ℕ}
+
+-- The constructor normalizes to different bind operations at the two result universes.
+example (k : P.B a → FreeM P α) : Cursor.atCall a 0 (Cursor.root (FreeM.liftBind a k)) := by
+  simp
+
+example (k : Nat → FreeM (Bool y^ Nat) Bool) :
+    head? (FreeM.lift (P := Bool y^ Nat) true >>= k) = some true := by
+  simp
+
+-- The paths and the answer test survive erasure of the call number.
+example (v : Cursor.ForkView a x n) (h : v.firstAnswer ≠ v.secondAnswer) :
+    v.toForked.Diverges ∧ output x v.toForked.fst = output x v.firstPath ∧
+      output x v.toForked.snd = output x v.secondPath := by
+  simp [h]
+
+-- A divergent fork must reach the chosen request, even for partial selectors.
+example (choose : α → Option ℕ) (r : Path.Forked x)
+    (h : some (n, r) ∈ MonadAttach.support (forkBy x choose (fun k => Cursor.atCall a k)))
+    (hd : r.Diverges) :
+    choose (output x r.fst) = some n ∧ head? r.1.residual = some a ∧
+      TraceList.occurrences a r.1.trace = n := by
+  grind
+
+example (p : Path x) (h : Cursor.locateAt? a x p n = none) :
+    ¬ Cursor.atCall a n (Path.cut x (Cursor.atCall a n) p).1 := by
+  grind
+
+end

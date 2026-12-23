@@ -1,0 +1,75 @@
+# Designing for short proofs
+
+Start from the expression a caller writes after an ordinary import. Try it with an
+abstract interface and with a concrete one. A proof that unfolds the implementation
+on each use usually points to a missing equation about an observable result.
+
+## Choose the normal form first
+
+A node has one constructor and two common normal forms. CSLib's `liftBind_eq` rewrites
+`FreeM.liftBind a k` to `(FreeM.lift a).bind k`. When the response and result universes
+agree, `bind_eq_bind` continues to `FreeM.lift a >>= k`. The same issue occurs with
+`FreeM.map` and `<$>`. A test with every type in `Type` misses the first form.
+
+* Run `simp?` on the caller. If `simp only [head?_liftBind]` works and
+  `simp [head?_liftBind]` leaves a bind, the child simplified before the parent.
+  `simp [↓head?_liftBind]` visits the parent first. A caller who started with
+  `>>=` still needs an equation for the bind.
+* For a structural induction use `rw` or `simp only [freeM_unfold]`. For ordinary
+  clients, look for compositional laws first. At the same universe, support uses
+  `MonadAttach.support_bind` and `support_lift`. At separate universes it uses
+  `support_lift_bind`. Turning off `liftBind_eq` loses those routes from the constructor.
+* If composition leaves a gap, prove the observation once and derive the two
+  matching equations. Compare CSLib's `foldFreeM_lift_bind` and
+  `foldFreeM_lift_bind'` with [the head equations](../../PolyFun/PFunctor/Free/Cursor/Stopping.lean).
+  Both shapes should close in one invocation of `simp`. When a concrete response
+  type reduces before lookup, use `no_index` on the implicit response type.
+  [Concrete examples](../../PolyFunTest/PFunctor/ConcreteSimp.lean) exercise this distinction.
+
+## Decide what should run automatically
+
+* Use `simp` for a shrinking observation. For instance, forgetting the number of a
+  call preserves both paths, and divergence becomes inequality of the focused answers.
+  Rewriting an entire program into its interpreter can duplicate a continuation or
+  change the representation a later theorem needs. Keep that conversion explicit.
+* Use `grind` for facts following from evidence already present. A supported
+  `forkBy` result gives the selected label. Only with divergence can we infer
+  that the rule fired, since a path can end first. See the
+  [ordinary-import tests](../../PolyFunTest/ModuleAPI/FreeFork.lean).
+  Try `grind [lemma]` first. Check the inferred patterns with `grind?` and inspect
+  instantiations before registering a rule. A forward rule should consume a
+  distinctive hypothesis and avoid producing larger copies of its trigger.
+* Prefer a projection or a Boolean observation usable under arbitrary postconditions
+  to a separate lemma for each particular indicator. Prove an equality of programs
+  when justified. For observers that forget information, state exactly what survives.
+* Combine consecutive rewrites on the same goal. If several proofs need the same
+  case split or the same `change`, look for the equation that removes it. Count the
+  helper and its uses together. State the invariant of a real induction explicitly.
+
+## Try the tactic that already understands the goal
+
+| Goal | First attempt | What to check |
+| --- | --- | --- |
+| A constructor or projection under a map | `simp?`, then `simp` | Compare the normal form with the first argument that failed to match. |
+| Equalities, disjoint constructors, forward implications | `grind?`, `grind` | Keep large existential witnesses and recursive unfolding explicit. |
+| Natural-number quotas or counters | `omega` or `grind` | Expose lengths and cardinalities first. |
+| A nonzero denominator or positive cast | `positivity` | For example, `0 < ((n + 1 : ℕ) : ℝ≥0∞)`. A strict bound on a difference needs hypotheses. |
+| An extended-real expression below infinity | `finiteness` | It handles `< ⊤` and `≠ ⊤`. [Event probabilities](../../PolyFun/Control/Monad/Measure/Event.lean) already supply a rule. For finite types use `infer_instance`, for finite sets use facts such as `Set.finite_univ`. |
+| A pointwise comparison under a monotone operator | `gcongr` | Check for a support premise or monotonicity hypothesis. Give a general law the attribute only when its arguments determine the side goals. |
+| Arithmetic bounds or transitive inequalities | `bound`, `order` | Prefer the existing order relation. Check that the needed tactic is imported. |
+| Measurability of projections and compositions | `fun_prop`, `measurability` | Supply the measurable structures at the interpretation boundary. |
+| Reindexing a finite sum | `Equiv.sum_comp`, `Finset.sum_equiv` | Look for the underlying equivalence, such as `List.Nodup.getEquiv`, before reproving bijectivity. |
+
+## Check a rule at the boundary
+
+Keep the law on the lowest abstraction that states it. For an abbreviation over
+`FreeM`, try the generic rule through the abbreviation before adding a specialized
+rule. If only a wrapper blocks it, normalize the wrapper at the observation.
+Measure a real consumer, including the case where the rule should do nothing.
+
+Check that omitting the rule breaks the intended test. Use abstract inputs to avoid
+a proof closing by reduction alone. Check the missing, empty and exhausted cases.
+Compare the cost of the proof with its callers using `#count_heartbeats` on the same
+toolchain. A shorter proof can still be expensive if it runs unrestricted search.
+When adding another example here, give the failing expression, the chosen normal
+form and the ordinary-import test that distinguishes them.

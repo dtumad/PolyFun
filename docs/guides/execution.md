@@ -315,6 +315,11 @@ one operation, and `Cursor.atCallOf charged n` stops before call `n` of a set of
 ([calls](../../PolyFun/PFunctor/Free/Cursor/Calls.lean)). The first is the second for the set that
 holds only `target` (`Cursor.atCall_eq_atCallOf`). A rule decides from the prefix alone.
 
+[Numbered calls](../../PolyFun/PFunctor/Free/Cursor/AtCall.lean) connect a typed occurrence
+to the stopping rule. `ForkView.toForked` forgets the index. Its first and second paths simplify
+to the original paths, and `Diverges` simplifies to inequality of the two answers.
+`Cursor.map_rerun_cut_atCall` handles both a located call and an absent one.
+
 For a completed path, `Path.cutAtCallOf charged program n path` counts down as it walks the
 path. `Path.cutAtCallOf_eq_cut` identifies both the stopping cursor and the remaining path
 with the generic cut. At a missing call the residual is a leaf. `Path.Forked.exists_of_map`

@@ -233,6 +233,9 @@ Mathlib's theorems and tactics, and the lens-level statements otherwise.
 
 ## Where to start
 
+For equations about free programs, see [designing for short proofs](../development/proof-automation.md).
+Check both the universe-polymorphic bind and the `>>=` form before adding a simplification rule.
+
 | Task | Modules |
 |---|---|
 | Describe an interface and translate requests/replies | [Basic](../../PolyFun/PFunctor/Basic.lean), [lenses](../../PolyFun/PFunctor/Lens/Basic.lean), [charts](../../PolyFun/PFunctor/Chart/Basic.lean), [Yoneda](../../PolyFun/PFunctor/Lens/Yoneda.lean) |
