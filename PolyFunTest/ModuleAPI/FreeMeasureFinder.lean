@@ -121,7 +121,7 @@ variable {P : PFunctor.{uA, uB}} [∀ a, Fintype (P.B a)] {a : P.A} {G : P.B a �
 example [∀ a, DecidableEq (P.B a)] (found : ∀ b, Option (G b))
     (b : P.B a) (h : found b = none) (w : G b) :
     (foundSet (Function.update found b (some w))).card > (foundSet found).card := by
-  grind
+  grind [card_foundSet_update]
 
 example (found : ∀ b, Option (G b)) (b : P.B a) (h : found b = none) :
     b ∉ foundSet found := by
