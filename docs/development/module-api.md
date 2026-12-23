@@ -212,6 +212,45 @@ ordinary `rfl` proves the values equal. Test a consumer that combines the full
 law instance with a data-indexed predicate; `SubTheory.IsStructural` under
 free-syntax interpretation exercises this boundary.
 
+### Test automation through the façade
+
+[CSLib's API design guide](https://github.com/leanprover/cslib/blob/563b555c8d96cd552e9943adf7bf560801c12603/CODESTYLE.md#api-design)
+includes automation among the things a specialization can inherit. Check the same operation
+in three settings. Start with the smallest PolyFun import, add the downstream imports without
+changing the goal, then use the downstream notation. A change at the second step points to a
+rule or instance activated by an import. A change at the third points to the wrapper, its
+implicit arguments or its instances.
+
+* Try the existing theorem as a term first. `FreeM.liftM_comp` can close a composition goal
+  directly even when `simp` cannot match the dependent argument of an indexed handler.
+  [Lean's transparency modes](https://lean-lang.org/doc/api/Init/MetaTypes.html#Lean.Meta.TransparencyMode)
+  explain why the two operations can differ. Use `linter.tacticCheckInstances` to isolate a
+  mismatch before changing how a definition unfolds.
+* For an observation, inspect the term *after* its children simplify. CSLib rewrites
+  `liftBind a k` to `(FreeM.lift a).bind k`. At matching universes the result can instead
+  print as `FreeM.lift a >>= k`. Exercise both, including a concrete answer type. For a
+  dependent observation, expanding the child may erase the form that the rule needs.
+  `Cursor.directionsWithin_trace_down` uses `simp↓` to check the answer before `trace_down`
+  exposes a dependent pair. The disallowed-answer example in
+  [FreeCursorStopping](../../PolyFunTest/ModuleAPI/FreeCursorStopping.lean) fails when
+  this rule is removed.
+* Choose one normal form per observation. Membership in `MonadAttach.support` can simplify
+  to `CanReturn`, whereas a set equality uses images and unions. To extract particular
+  witnesses, `simp only [MonadAttach.mem_support_bind, MonadAttach.mem_support_pure]`
+  keeps membership hypotheses available. Avoid registering another expansion to recover
+  that spelling. See [Lean's advice on default simp sets](https://lean-lang.org/doc/reference/latest/The-Simplifier/Simp-Normal-Forms/).
+* For an implication, test `grind [lemma]` on a caller and on the same goal missing a premise.
+  Double the number of matching terms and inspect `trace.grind.ematch.instance`. A rule that
+  generates witnesses for every matching pair can make an unrelated failure expensive.
+  Keep such a rule explicit or use a dedicated set for repeated applications.
+  [Lean's annotation guide](https://lean-lang.org/doc/reference/latest/The--grind--tactic/Annotating-Libraries-for--grind/)
+  describes pattern selection and constraints.
+
+Use `#count_heartbeats in` on the same declarations before and after a change. Include new
+helpers, a caller outside the defining module and a failed search. A successful one-line
+`simp` can spend most of its time simplifying irrelevant subterms. Try `simp?` and compare
+a smaller set of rules before changing the default set.
+
 ## The `ToCslib` staging layer
 
 `ToCslib/` is the lowest production library. It holds what PolyFun intends to upstream to cslib,
