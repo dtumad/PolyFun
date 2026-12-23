@@ -113,4 +113,26 @@ public def trial (k : ℕ) (accept : Bool → Bool) : Bool × ℕ :=
 #eval [trial 0 (fun _ => true), trial 1 (fun _ => true), trial 2 (fun _ => true),
   trial 2 id, trial 2 (!·), trial 3 (fun _ => true)]
 
+section Observations
+
+variable {P : PFunctor.{uA, uB}} [∀ a, Fintype (P.B a)] {a : P.A} {G : P.B a → Type w}
+
+-- An untried answer increases the count exactly once on success.
+example [∀ a, DecidableEq (P.B a)] (found : ∀ b, Option (G b))
+    (b : P.B a) (h : found b = none) (w : G b) :
+    (foundSet (Function.update found b (some w))).card > (foundSet found).card := by
+  grind
+
+example (found : ∀ b, Option (G b)) (b : P.B a) (h : found b = none) :
+    b ∉ foundSet found := by
+  simp [h]
+
+example {α : Type v} {F : α → Type uF} (S : Display.{uA, uB, uC, uD} P)
+    (sel : S.Selector) (rest : P.B a → FreeM P α)
+    (found : (b : P.B a) → Option (Display.Selected S F (rest b))) :
+    (assembleWith S sel a rest found).isSome ↔ S.ContainsMarked a ↑(foundSet found) := by
+  simp
+
+end Observations
+
 end PolyFunTest.ModuleAPI.FreeMeasureFinder

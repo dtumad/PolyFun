@@ -492,6 +492,12 @@ def foundSet {a : P.A} {G : P.B a → Type w} (found : (b : P.B a) → Option (G
     Finset (P.B a) :=
   Finset.univ.filter fun b => (found b).isSome
 
+omit [∀ a, DecidableEq (P.B a)] in
+@[simp, grind =]
+theorem mem_foundSet {a : P.A} {G : P.B a → Type w} {found : (b : P.B a) → Option (G b)}
+    {b : P.B a} : b ∈ foundSet found ↔ (found b).isSome := by
+  simp [foundSet]
+
 /-- **The search below a request.** The state is the request dissected into the answers already
 tried, with what was found below each (`found`), and the answers `U` not yet tried. Until the
 answers that found something satisfy `done`, an answer is drawn uniformly from `U` and run by
@@ -509,6 +515,31 @@ def search {a : P.A} {G : P.B a → Type w}
         (search child done (Function.update found b.val r.1) (U.erase b.val))
 termination_by U.card
 decreasing_by exact Finset.card_erase_lt_of_mem b.property
+
+section
+
+variable {a : P.A} {G : P.B a → Type w}
+  (child : (b : P.B a) → FreeM P.withDraw (Option (G b) × ℕ))
+  (done : Finset (P.B a) → Prop) [DecidablePred done]
+  (found : (b : P.B a) → Option (G b))
+
+@[simp] theorem search_empty : search child done found ∅ = FreeM.pure (found, 0) := by
+  rw [search, dite_eq_left (Or.inr (by simp))]
+
+theorem search_of_done (U : Finset (P.B a)) (h : done (foundSet found)) :
+    search child done found U = FreeM.pure (found, 0) := by
+  rw [search, dite_eq_left (Or.inl h)]
+
+/-- One draw from a nonempty pool when the current answers do not suffice. -/
+theorem search_step {U : Finset (P.B a)} (hd : ¬ done (foundSet found)) (hne : U.Nonempty) :
+    search child done found U =
+      FreeM.liftBind (Sum.inr ⟨a, U, hne⟩) fun (b : U) =>
+        (child b.val).bind fun r =>
+          FreeM.map (fun z => (z.1, r.2 + z.2))
+            (search child done (Function.update found b.val r.1) (U.erase b.val)) := by
+  rw [search, dite_eq_right (by simp [hd, hne])]
+
+end
 
 /-- **The finder at one request.** It draws an answer by the request and runs below it. If that
 run finds nothing it stops; otherwise it searches the other answers. It returns what was found
@@ -536,6 +567,30 @@ def assembleWith (sel : S.Selector) (a : P.A) (rest : P.B a → FreeM P α)
     let c := sel.pick a (foundSet found) h
     some ⟨c.val, fun b d => (found b).get (by simpa [foundSet] using c.property b ⟨d⟩)⟩
   else none
+
+omit [∀ a, DecidableEq (P.B a)] in
+-- Simplify before liftBind_eq changes the implicit result type of Option.isSome.
+/-- A selected node exists exactly when the successful children contain a marked set. -/
+@[simp↓, grind =]
+theorem isSome_assembleWith (sel : S.Selector) (a : P.A) (rest : P.B a → FreeM P α)
+    (found : (b : P.B a) → Option (Display.Selected S F (rest b))) :
+    (assembleWith S sel a rest found).isSome ↔ S.ContainsMarked a ↑(foundSet found) := by
+  unfold assembleWith
+  split <;> simp_all; rfl
+
+omit [∀ a, DecidableEq (P.B a)] in
+/-- Observe success without choosing a numerical encoding of the Boolean result. -/
+theorem isSome_bind_assembleWith_eq (sel : S.Selector) (a : P.A) (rest : P.B a → FreeM P α)
+    (o : Option ((b : P.B a) → Option (Display.Selected S F (rest b))))
+    [dec : DecidablePred fun R : Finset (P.B a) => S.ContainsMarked a ↑R] :
+    (o.bind (assembleWith S sel a rest)).isSome =
+      o.elim false fun f => decide (S.ContainsMarked a ↑(foundSet f)) := by
+  apply Bool.eq_iff_iff.mpr
+  cases o with
+  | none => simp [Option.bind]
+  | some f =>
+    simp only [Option.bind_some, Option.elim_some, decide_eq_true_eq]
+    exact isSome_assembleWith S sel a rest f
 
 /-- Assemble a node of an arbitrary display using classical selection. -/
 @[expose]
@@ -601,24 +656,19 @@ theorem foundSet_union_foundIn_cons {a : P.A} {G : P.B a → Type w}
 
 /-- A run that found something at an answer not tried before adds it to the answers that found
 something. -/
+@[grind =]
 theorem card_foundSet_update {a : P.A} {G : P.B a → Type w}
     (found : (b : P.B a) → Option (G b))
     {b : P.B a} (hb : found b = none) (o : Option (G b)) :
     (foundSet (Function.update found b o)).card =
       (foundSet found).card + if o.isSome then 1 else 0 := by
-  by_cases ho : o.isSome = true
-  · have h : foundSet (Function.update found b o) = insert b (foundSet found) := by
+  cases o with
+  | none => simp [← hb]
+  | some w =>
+    have he : foundSet (Function.update found b (some w)) = insert b (foundSet found) := by
       ext j
-      by_cases hj : j = b
-      · subst hj; simp [foundSet, ho]
-      · simp [foundSet, hj]
-    rw [h, Finset.card_insert_of_notMem (by simp [foundSet, hb]), ite_eq_left ho]
-  · have h : foundSet (Function.update found b o) = foundSet found := by
-      ext j
-      by_cases hj : j = b
-      · subst hj; simp [foundSet, hb, ho]
-      · simp [foundSet, hj]
-    rw [h, ite_eq_right ho, add_zero]
+      by_cases hj : j = b <;> simp [hj]
+    simp [he, Finset.card_insert_of_notMem, hb]
 
 /-- The list of a finset without one element is its list with that element erased, up to
 order. -/
@@ -651,19 +701,18 @@ theorem wpFold_search_success (done : Finset (P.B a) → Prop) [DecidablePred do
   induction n with
   | zero =>
       intro U hU found _
-      rw [Finset.card_eq_zero.1 hU, search]
+      rw [Finset.card_eq_zero.1 hU, search_empty]
       simp [foundIn, Supply.sample]
   | succ n ih =>
       intro U hU found hfound
-      rw [search]
       by_cases hd : done (foundSet found)
-      · rw [dite_eq_left (Or.inl hd)]
+      · rw [search_of_done _ _ _ _ hd]
         refine (ite_eq_left hd).trans (Eq.symm ?_)
         refine (congrArg (wpFold _ _) (funext fun s => ite_eq_left
           (hdone Finset.subset_union_left hd))).trans ?_
         exact wpFold_const (fun b => pullback_finderRun_affine ν child b 1) _
       have hne : U.Nonempty := Finset.card_pos.1 (by omega)
-      rw [dite_eq_right (by simp [hd, hne])]
+      rw [search_step _ _ _ hd hne]
       erw [wpFold_liftBind]
       have hstep : ∀ b ∈ U, wpFold (OpSpec.finderRun ν) ((child b).bind fun r =>
           FreeM.map (fun z => (z.1, r.2 + z.2))
@@ -825,21 +874,8 @@ theorem isSome_bind_assembleWith (sel : S.Selector) {α : Type v} {F : α → Ty
     [hdec : DecidablePred fun R : Finset (P.B a) => S.ContainsMarked a ↑R] :
     (if (o.bind (assembleWith S sel a rest)).isSome then (1 : ℝ≥0∞) else 0) =
       o.elim 0 fun f => if S.ContainsMarked a ↑(foundSet f) then 1 else 0 := by
-  rcases o with _ | f
-  · rfl
-  · change (if (assembleWith S sel a rest f).isSome then (1 : ℝ≥0∞) else 0) =
-      if S.ContainsMarked a ↑(foundSet f) then 1 else 0
-    by_cases h : S.ContainsMarked a ↑(foundSet f)
-    · rw [ite_eq_left h]
-      unfold assembleWith
-      dsimp only
-      rw [dite_eq_left h]
-      rfl
-    · rw [ite_eq_right h]
-      unfold assembleWith
-      dsimp only
-      rw [dite_eq_right h]
-      rfl
+  rw [isSome_bind_assembleWith_eq S sel a rest o (dec := hdec)]
+  cases o <;> simp
 
 omit [∀ a, DecidableEq (P.B a)] [∀ a, MeasurableSpace (P.B a)]
   [∀ a, MeasurableSingletonClass (P.B a)] [∀ a, IsProbabilityMeasure (ν a)] in
@@ -914,19 +950,18 @@ theorem wpFold_search_count_le (done : Finset (P.B a) → Prop) [DecidablePred d
   induction n with
   | zero =>
       intro U hU found _
-      rw [Finset.card_eq_zero.1 hU, search, dite_eq_left (Or.inr (by simp))]
+      rw [Finset.card_eq_zero.1 hU, search_empty]
       exact (Nat.cast_zero (R := ℝ≥0∞)).trans_le zero_le
   | succ n ih =>
       intro U hU found hfound
-      rw [search]
       by_cases hd : done (foundSet found)
-      · rw [dite_eq_left (Or.inl hd)]
+      · rw [search_of_done _ _ _ _ hd]
         exact (Nat.cast_zero (R := ℝ≥0∞)).trans_le zero_le
       have hne : U.Nonempty := Finset.card_pos.1 (by omega)
       have hr : 1 ≤ k - (foundSet found).card := by
         have := (hdone _).not.1 hd
         omega
-      rw [dite_eq_right (by simp [hd, hne])]
+      rw [search_step _ _ _ hd hne]
       erw [wpFold_liftBind, OpSpec.finderRun_inr]
       -- One draw: the run below the drawn answer, then the search of the others.
       have hstep : ∀ b ∈ U, wpFold (OpSpec.finderRun ν) ((child b).bind fun r =>
