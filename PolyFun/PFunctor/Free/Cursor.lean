@@ -42,7 +42,8 @@ the program and give the visited prefix no further meaning.
 ## Main statements
 
 * `PFunctor.FreeM.Cursor.forall_pure_iff`, `PFunctor.FreeM.Cursor.forall_liftBind_iff`: case
-  analysis of cursors into a leaf and into a node.
+  analysis of cursors into a leaf and into a node. `PFunctor.FreeM.Cursor.exists_pure_iff` and
+  `PFunctor.FreeM.Cursor.exists_liftBind_iff` split existential goals the same way.
 * `PFunctor.FreeM.Cursor.output_plug`, `PFunctor.FreeM.Cursor.trace_plug`: a plugged path has the
   output of the residual path, and its trace is the cursor's trace followed by the residual
   path's trace.
@@ -281,6 +282,20 @@ def liftBindEquiv (a : P.A) (next : P.B a → FreeM P α) :
   left_inv := forall_liftBind_iff.2 ⟨rfl, fun _ _ => rfl⟩
   right_inv := by rintro (_ | ⟨answer, tail⟩) <;> rfl
 
+/-- A witness at a leaf can only be the root. -/
+theorem exists_pure_iff {x : α} {p : Cursor (FreeM.pure (P := P) x) → Prop} :
+    (∃ cursor, p cursor) ↔ p (root _) := by
+  rw [(pureEquiv x).exists_congr_left]
+  exact ⟨fun ⟨_, h⟩ => h, fun h => ⟨⟨⟩, h⟩⟩
+
+/-- A witness at a node can be the root even when the request has no answers. -/
+theorem exists_liftBind_iff {a : P.A} {next : P.B a → FreeM P α}
+    {p : Cursor (FreeM.liftBind a next) → Prop} :
+    (∃ cursor, p cursor) ↔ p (root _) ∨ ∃ answer, ∃ tail : Cursor (next answer),
+      p (down answer tail) := by
+  rw [(liftBindEquiv a next).exists_congr_left, Option.exists, Sigma.exists]
+  rfl
+
 theorem liftBindEquiv_root (a : P.A) (next : P.B a → FreeM P α) :
     liftBindEquiv a next (root _) = none :=
   rfl
@@ -388,6 +403,14 @@ theorem trace_down {a : P.A} {next : P.B a → FreeM P α}
     (answer : P.B a) (tail : Cursor (next answer)) :
     (down answer tail).trace = FreeMonoid.of (α := P.Idx) ⟨a, answer⟩ * tail.trace :=
   rfl
+
+/-- A descent checks the new answer and then the trace of the remaining cursor. -/
+@[simp↓]
+theorem directionsWithin_trace_down (allowed : (a : P.A) → Set (P.B a))
+    {a : P.A} {next : P.B a → FreeM P α} (answer : P.B a) (tail : Cursor (next answer)) :
+    TraceList.DirectionsWithin allowed (down answer tail).trace ↔
+      answer ∈ allowed a ∧ TraceList.DirectionsWithin allowed tail.trace :=
+  TraceList.directionsWithin_cons (P := P) allowed ⟨a, answer⟩ tail.trace
 
 @[simp]
 theorem trace_comp (first : Cursor program) (second : Cursor first.residual) :

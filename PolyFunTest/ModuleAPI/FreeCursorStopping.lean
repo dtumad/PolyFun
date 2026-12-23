@@ -25,6 +25,13 @@ namespace PolyFunTest.ModuleAPI.FreeCursorStopping
 
 open PFunctor PFunctor.FreeM
 
+-- The trace of a descent simplifies to a raw dependent pair. Check the predicate
+-- before that rewrite, without changing the transparency of `PFunctor.Idx`.
+example {P : PFunctor.{uA, uB}} {α : Type v} (allowed : (a : P.A) → Set (P.B a))
+    {a : P.A} {next : P.B a → FreeM P α} (b : P.B a) (tail : Cursor (next b))
+    (h : b ∉ allowed a) : ¬ TraceList.DirectionsWithin allowed (Cursor.down b tail).trace := by
+  simp [h]
+
 /-! ## Public bodies -/
 
 section Bodies

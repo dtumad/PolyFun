@@ -479,6 +479,14 @@ the root to the hole. `FreeM.Context.plug ctx r` puts the program `r` at the hol
 compose by list append (`Context.plug_append`), and `bind` and `map` act on a context frame by
 frame (`Context.bind_plug`, `Context.map_plug`).
 
+To split a statement about all cursors or find one witness, use
+`Cursor.forall_pure_iff` and `Cursor.exists_pure_iff` at a leaf, or
+`Cursor.forall_liftBind_iff` and `Cursor.exists_liftBind_iff` at a request.
+The root is a possible witness even if no answer is available.
+These splits are explicit. For a known descent, `simp` checks
+`TraceList.DirectionsWithin` on the answer and the tail before expanding the trace.
+This keeps the dependent event inside the trace API.
+
 A cursor is a context that plugs back. `Cursor.Spine.toContext` reads the context of a cursor
 and takes no hypothesis. `Context.toSpine ctx r` is the cursor into `Context.plug ctx r` with
 residual `r`. By `Cursor.Spine.equivContext`, the cursors into `program` with residual `r` are
