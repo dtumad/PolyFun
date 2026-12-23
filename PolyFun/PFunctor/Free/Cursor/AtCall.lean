@@ -86,7 +86,6 @@ theorem Located.rerun_cut [DecidableEq P.A] {path : Path program}
   rfl
 
 /-- If the path misses the numbered call, its cut is terminal. -/
-@[grind →]
 theorem head?_cut_eq_none_of_locateAt?_eq_none [DecidableEq P.A] {path : Path program}
     (h : locateAt? target program path n = none) :
     head? (Path.cut program (atCall target n) path).1.residual = none := by
