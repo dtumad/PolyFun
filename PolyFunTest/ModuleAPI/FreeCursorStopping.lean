@@ -25,6 +25,13 @@ namespace PolyFunTest.ModuleAPI.FreeCursorStopping
 
 open PFunctor PFunctor.FreeM
 
+-- An unanswered request has no completed path, but its root is still a cursor.
+example {P : PFunctor.{uA, uB}} {α : Type v} (a : P.A) [IsEmpty (P.B a)]
+    (next : P.B a → FreeM P α) (p : Cursor (FreeM.liftBind a next) → Prop) :
+    (∃ c, p c) ↔ p (Cursor.root _) := by
+  rw [Cursor.exists_liftBind_iff]
+  simp
+
 -- The trace of a descent simplifies to a raw dependent pair. Check the predicate
 -- before that rewrite, without changing the transparency of `PFunctor.Idx`.
 example {P : PFunctor.{uA, uB}} {α : Type v} (allowed : (a : P.A) → Set (P.B a))
