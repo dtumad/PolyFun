@@ -595,6 +595,13 @@ derivative (`countWith_unmarked_subsetsOfCard`). `PFunctor.ofArity size` is the 
 `size i` answers to request `i`. Its weighted count is the generating polynomial of the statistic
 `size`.
 
+For a tuple of choices, add the sizes of the coordinates and multiply their weights.
+`PFunctor.countWith_ofArity_pi` gives the product of the coordinate polynomials over any
+commutative semiring. The choices may have different types. For example, two Boolean choices
+with weights 2 at size zero and 3 at size one give `(2 + 3X)²`. The coefficient 12 at size
+one comes from the two choices of which coordinate contributes one. In a probability model,
+the product formula requires the joint mass to factor.
+
 [`FreeM.pathPolynomial`](../../PolyFun/PFunctor/Free/Measure/Moments.lean) applies this to the
 completed paths of a program. It takes a cost in `ℕ` for each path and a reward for each result. A
 path contributes one monomial. Its exponent is the cost of the path, and its coefficient is the
@@ -626,3 +633,24 @@ that remembers earlier ones.
 The laws take finitely many completed paths, which `FreeM.Path` has when every request has finitely
 many answers. A path that stops early stands for every tape of answers that begins with it, so
 giving all paths the same weight does not give their probabilities.
+
+## Transporting program proofs
+
+A lens transports an answer law by pushing each target answer through its reply map.
+`FreeM.measureFold_mapLens` gives this law for a whole program. When the pushed
+measures agree with the source measures, use `FreeM.denote_mapLens`.
+
+For packages with private state, `Handler.Stateful.Counted.ofNatDemand` checks a
+matrix one request and initial state at a time. The same certificate applies to
+arbitrary programs by `isChargeBound_run`. Link two packages with `Counted.link`
+and apply `isChargeBound_run_link` to multiply the matrices. A stateless package
+enters either side of a link through `Counted.lift`.
+
+On an interface with a unique index, `IPFunctor.FreeM.eraseEquiv` identifies
+indexed programs with ordinary trees. The equation `IPFunctor.FreeM.erase_bind`
+transports sequencing. It uses uniqueness at each leaf to choose the continuation.
+
+For a finite selector, `FreeM.forking_bound_mul` collects the selector masses into
+a product bound by finite Cauchy–Schwarz. The loss term uses the same atom cap as
+`FreeM.forking_bound`. The numerical lemma `ENNReal.le_mul_add_rpow_of_mul_tsub_le`
+solves that inequality when the number of indices is positive.
