@@ -96,7 +96,7 @@ jobs:
 
       - name: Enforce zero axiom and sorry debt
         run: >-
-          lake exe polyfun-axiomsweep --root PolyFunFrontier --check
+          lake exe polyfun-axiomsweep --root PolyFunFrontier --root PolyFunFrontierTest --check
 
       - name: Save dependency cache
         if: success() && github.ref == 'refs/heads/main' && steps.deps-cache.outputs.cache-hit != 'true'
