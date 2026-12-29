@@ -26,6 +26,12 @@ different answers to it is selected by no section.
 - `PFunctor.FreeM.Path.positions_ofHandler_bind`,
   `PFunctor.FreeM.Path.positions_ofHandler_mapLens`: the positions a section visits through a bind
   and after relabelling along a lens.
+- `PFunctor.FreeM.Path.exists_mem_positions_of_output_ne` locates a disagreement on the first
+  run whenever the two outputs differ.
+- `PFunctor.FreeM.Path.ofHandler_eq_of_agree_of_charge_le` lets a second section reproduce a
+  budgeted run by matching answers at every request within budget.
+- `PFunctor.FreeM.Path.sum_le_charge_of_sensitive` bounds the total price of a finite set of
+  requests whose answers can each change the output on their own.
 -/
 
 public section
@@ -82,5 +88,48 @@ theorem positions_ofHandler_mapLens {Q : PFunctor.{s, t}} (l : Lens P Q)
     positions (FreeM.mapLens l p) (ofHandler f _) =
       (positions p (ofHandler (fun a => l.toFunB a (f (l.toFunA a))) p)).map l.toFunA := by
   rw [positions_pullMapLens, pullMapLens_ofHandler]
+
+/-! ## Sensitivity and path charges -/
+
+/-- If the outputs differ, the sections disagree at some request on the first run. -/
+theorem exists_mem_positions_of_output_ne (f g : (a : P.A) → P.B a) (p : FreeM P α)
+    (h : output p (ofHandler f p) ≠ output p (ofHandler g p)) :
+    ∃ a ∈ positions p (ofHandler f p), f a ≠ g a := by
+  by_contra none
+  apply h
+  refine congrArg (output p) (ofHandler_eq_of_agree_positions f g p ?_).symm
+  intro a ha
+  by_contra ne
+  exact none ⟨a, ha, Ne.symm ne⟩
+
+/-- If the run under `f` fits the budget, matching `f` on requests priced within that budget
+suffices to select the same path. Only the first run needs a bound. -/
+theorem ofHandler_eq_of_agree_of_charge_le {ω : Type*} [AddMonoid ω] [Preorder ω]
+    [CanonicallyOrderedAdd ω] (c : P.A → ω) (f g : (a : P.A) → P.B a) (p : FreeM P α)
+    {b : ω} (h : charge c p (ofHandler f p) ≤ b) (agree : ∀ a, c a ≤ b → g a = f a) :
+    ofHandler g p = ofHandler f p :=
+  ofHandler_eq_of_agree_positions f g p fun a ha =>
+    agree a ((le_charge_of_mem_positions c ha).trans h)
+
+/-- Suppose each request in `s` admits a change of answer that changes the output while
+all other answers stay fixed at `f`. The run under `f` pays for every request in `s` at
+least once. The changes may select different paths. -/
+theorem sum_le_charge_of_sensitive {ω : Type*} [AddCommMonoid ω] [Preorder ω]
+    [CanonicallyOrderedAdd ω] (c : P.A → ω) (f : (a : P.A) → P.B a) (p : FreeM P α)
+    (s : Finset P.A) (sensitive : ∀ a ∈ s, ∃ g : (i : P.A) → P.B i,
+      (∀ i, i ≠ a → g i = f i) ∧ output p (ofHandler g p) ≠ output p (ofHandler f p)) :
+    ∑ a ∈ s, c a ≤ charge c p (ofHandler f p) := by
+  classical
+  rw [charge_eq_traceList_charge]
+  refine le_trans ?_ (TraceList.freshCharge_le_charge c ∅ _)
+  rw [TraceList.freshCharge, Finset.sdiff_empty]
+  refine Finset.sum_le_sum_of_subset ?_
+  intro a ha
+  obtain ⟨g, same, changed⟩ := sensitive a ha
+  obtain ⟨i, hi, ne⟩ := exists_mem_positions_of_output_ne f g p changed.symm
+  have h : i = a := by
+    by_contra h
+    exact ne (same i h).symm
+  exact List.mem_toFinset.mpr (h ▸ hi)
 
 end PFunctor.FreeM.Path

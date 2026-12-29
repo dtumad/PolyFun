@@ -160,6 +160,15 @@ monotone total roll bound for an input family into a CSLib query upper bound. Th
 fail. A program that asks the same Boolean question twice and asks a third time if the answers
 differ takes exactly two steps for every fixed oracle. Its tree admits a three-step path.
 
+In a canonical order, each visited request costs at most the path charge
+(`Path.le_charge_of_mem_positions`). If a run under a section `f` costs at most `b`, a second
+section that agrees with `f` on every request priced at most `b` selects the same path
+(`Path.ofHandler_eq_of_agree_of_charge_le`). For a lower bound, find requests where changing
+just that answer changes the output. With commutative addition the run under `f` pays at least
+the sum of their prices, counting each request once (`Path.sum_le_charge_of_sensitive`).
+The [flag and number example](../../PolyFunTest/PFunctor/Free/Sections.lean) counts reads of
+each input separately.
+
 The calculus:
 
 - `Path.splitBind` splits a path through `x >>= f` into a path through `x` and one through the
@@ -194,8 +203,8 @@ at most `bound` (`Decoration.AllLE`) bound it by `length • bound` (`chargeDec_
 
 **Non-additive valuations.** Some costs are not additive under sequencing.
 `TraceList.freshCharge w K t` (`PolyFun/PFunctor/Charge.lean`) charges each position of `t`
-outside `K` once, however often it is called: the weighted count of distinct new queries. It is
-subadditive under concatenation (`freshCharge_mul_le`), at most the additive charge
+outside `K` once, however often it is called. With commutative addition and a canonical preorder,
+this charge is subadditive under concatenation (`freshCharge_mul_le`), at most the additive charge
 (`freshCharge_le_charge`), and antitone in the set of known positions (`freshCharge_antitone`).
 
 ### Observing a budget

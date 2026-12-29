@@ -11,7 +11,7 @@ public import PolyFun.PFunctor.Free.Path.Observation
 /-!
 # The sections that select a path
 
-Closed runs of programs that repeat a request.
+Runs that repeat or skip a request, and a lower bound for programs with two types of answers.
 -/
 
 @[expose] public section
@@ -67,5 +67,54 @@ def adaptive : FreeM bits Unit :=
 example : positions (adaptive.mapLens route) (ofHandler (fun _ => true) _) = [(), ()] := by
   rw [positions_ofHandler_mapLens]
   rfl
+
+/-! ## Prices and sensitivity -/
+
+-- The first run stops after one request. The other request exceeds its budget.
+example (g : Bool → Bool) (h : g false = false) :
+    ofHandler g adaptive = ofHandler (fun _ => false) adaptive := by
+  refine ofHandler_eq_of_agree_of_charge_le (fun a : Bool => if a then 2 else 1)
+    (fun _ => false) g adaptive (b := (1 : ℕ)) (by decide) ?_
+  intro a ha
+  cases a
+  · exact h
+  · exact absurd ha (by decide)
+
+-- Two visits incur two charges even when a section fixes the answer.
+example (f : Bool → Bool) :
+    charge (fun _ => 1) repeatRead (ofHandler f repeatRead) = (2 : ℕ) := rfl
+
+/-- The request `false` reads a flag and `true` reads a number. -/
+abbrev gated : PFunctor.{0, 0} := ⟨Bool, fun a => cond a ℕ Bool⟩
+
+/-- Fix the flag and number independently. -/
+def answers (b : Bool) (n : ℕ) : (a : gated.A) → gated.B a
+  | false => b
+  | true => n
+
+-- Every implementation that returns the number when the flag is set and zero otherwise
+-- must read both inputs at (true, 1). Count visits to each request separately.
+example (p : FreeM gated ℕ)
+    (correct : ∀ b n, output p (ofHandler (answers b n) p) = if b then n else 0) :
+    (fun _ : Bool => (1 : ℕ)) ≤ charge (fun a i => if a = i then 1 else 0) p
+      (ofHandler (answers true 1) p) := by
+  let c : Bool → Bool → ℕ := fun a i => if a = i then 1 else 0
+  have total : ∑ a ∈ ({false, true} : Finset Bool), c a = fun _ => 1 := by
+    funext i
+    cases i <;> simp [c]
+  rw [← total]
+  refine sum_le_charge_of_sensitive c (answers true 1) p _ ?_
+  intro a _
+  cases a
+  · refine ⟨answers false 1, ?_, by simp [correct]⟩
+    intro i hi
+    cases i
+    · exact absurd rfl hi
+    · rfl
+  · refine ⟨answers true 0, ?_, by simp [correct]⟩
+    intro i hi
+    cases i
+    · rfl
+    · exact absurd rfl hi
 
 end PolyFunTest.Sections

@@ -46,6 +46,8 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
 
 ## Main statements
 
+- `PFunctor.FreeM.Path.le_charge_of_mem_positions` bounds the price of each request on the path
+  by its total charge in a canonical order.
 - `PFunctor.FreeM.Path.charge_le_of_isChargeBound`: starting spend plus any completed path's
   charge stays within the structural bound.
 - `PFunctor.FreeM.Path.isChargeBound_of_forall_charge_le`: the converse holds with a canonical
@@ -157,6 +159,14 @@ theorem charge_eq_traceList_charge [AddMonoid ω] (x : FreeM P α) (p : Path x) 
   | liftBind a r ih =>
     rcases p with ⟨b, p⟩
     exact congrArg (c a + ·) (ih b p)
+
+/-- In a canonical order, every request on a path costs at most the total path charge. -/
+theorem le_charge_of_mem_positions [AddMonoid ω] [Preorder ω] [CanonicallyOrderedAdd ω]
+    (c : P.A → ω) {p : FreeM P α} {r : Path p} {a : P.A}
+    (ha : a ∈ positions p r) : c a ≤ charge c p r := by
+  obtain ⟨i, hi, rfl⟩ := List.mem_map.mp ha
+  rw [charge_eq_traceList_charge, TraceList.charge]
+  exact List.le_sum_of_mem (List.mem_map.mpr ⟨i, hi, rfl⟩)
 
 /-- The number of calls along a path is its unit charge. -/
 theorem length_eq_charge_one (x : FreeM P α) (p : Path x) :
