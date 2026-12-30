@@ -7,6 +7,7 @@ module
 
 public import PolyFun.PFunctor.Dynamical.DynComputation.Charge
 public import PolyFun.PFunctor.Dynamical.DynComputation.Iterate
+public import PolyFun.PFunctor.Dynamical.DynComputation.Trace
 
 /-!
 # Runs as iterations of one step: boundary cases
@@ -91,5 +92,36 @@ example : Id.run (branchMachine.result? <$>
     Nat.iterateM 1 (branchMachine.stutterStep answerTrue) (branchMachine.init ())) ≠
       Id.run (some <$> (branchProgram ()).liftM answerTrue) := by
   decide
+
+/-! ## Trace prefixes on unequal branches
+
+At one unit of fuel only the shorter execution returns. Both traces record the first reply. -/
+
+open FreeM
+
+example {M : DynComputation branchP Unit Nat} (h : M.Implements fun _ => FreeM.pure 7) :
+    output _ (Path.ofHandler (fun _ => true) (M.run 0 ())) = some 7 :=
+  (h.output_ofHandler_run (fun _ => true) 0 ()).trans rfl
+
+variable {M : DynComputation branchP Unit Nat} (h : M.Implements branchProgram)
+
+include h
+
+example :
+    output _ (Path.ofHandler (fun _ => false) (M.run 1 ())) = some 1 ∧
+      (Path.trace _ (Path.ofHandler (fun _ => false) (M.run 1 ()))).toList = [⟨false, false⟩] :=
+  ⟨(h.output_ofHandler_run (fun _ => false) 1 ()).trans rfl,
+    (h.trace_ofHandler_run (fun _ => false) 1 ()).trans rfl⟩
+
+example :
+    output _ (Path.ofHandler (fun _ => true) (M.run 1 ())) = none ∧
+      (Path.trace _ (Path.ofHandler (fun _ => true) (M.run 1 ()))).toList = [⟨false, true⟩] ∧
+      output _ (Path.ofHandler (fun _ => true) (M.run 2 ())) = some 0 ∧
+      (Path.trace _ (Path.ofHandler (fun _ => true) (M.run 3 ()))).toList =
+        [⟨false, true⟩, ⟨false, true⟩] :=
+  ⟨(h.output_ofHandler_run (fun _ => true) 1 ()).trans rfl,
+    (h.trace_ofHandler_run (fun _ => true) 1 ()).trans rfl,
+    (h.output_ofHandler_run (fun _ => true) 2 ()).trans rfl,
+    (h.trace_ofHandler_run (fun _ => true) 3 ()).trans rfl⟩
 
 end PFunctor.DynSystem.DynComputation.IterateExamples

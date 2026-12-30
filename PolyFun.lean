@@ -386,6 +386,7 @@ public import PolyFun.PFunctor.Dynamical.DynComputation.Loop
 public import PolyFun.PFunctor.Dynamical.DynComputation.Pause
 public import PolyFun.PFunctor.Dynamical.DynComputation.Resumable
 public import PolyFun.PFunctor.Dynamical.DynComputation.Termination
+public import PolyFun.PFunctor.Dynamical.DynComputation.Trace
 public import PolyFun.PFunctor.Dynamical.DynComputation.WrapState
 public import PolyFun.PFunctor.Dynamical.Game
 public import PolyFun.PFunctor.Dynamical.Refinement

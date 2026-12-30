@@ -21,6 +21,7 @@ proves that a second input list can be run from the first list's final state.
 | Describe arbitrary prefixes and continuing runs | `DynSystem.Prefix`, `Run` | `PolyFun.PFunctor.Dynamical.Run` |
 | Initialize a return-capable machine | `DynSystem.DynComputation` | `PolyFun.PFunctor.Dynamical.DynComputation` |
 | Interpret a finite query budget | `DynComputation.runWith`, `ImplementsWithin` | `PolyFun.PFunctor.Dynamical.DynComputation.Bounded` |
+| Recover the trace at any fuel | `Implements.trace_ofHandler_run` | `PolyFun.PFunctor.Dynamical.DynComputation.Trace` |
 | Run a finite query budget one step at a time | `DynComputation.stutterStep`, `result?`, `Nat.iterateM`, `map_result?_iterateM_stutterStep` | `PolyFun.PFunctor.Dynamical.DynComputation.Iterate` |
 | Pause and resume a finite query budget | `Chunk`, `unrollChunk`, `runChunk`, `startChunk`, `continueChunk` | `PolyFun.PFunctor.Dynamical.DynComputation.Resumable` |
 | Pause a bounded run where a rule holds, then resume or fork it | `runUntil`, `resume`, `forkUntil`, `runUntil_bind_resume` | `PolyFun.PFunctor.Dynamical.DynComputation.Pause` |
@@ -187,6 +188,11 @@ The public laws connect this interface to bounded execution:
 - `unrollChunk_add` and `runChunk_add` identify successive budgets with their sum.
 - `runChunk_natural` transports interpretation along a monad homomorphism,
   preserving the handler's chosen value and effects.
+
+For fixed answers, `Implements.output_ofHandler_run` gives the result of the selected path
+as soon as that path fits the fuel. A shorter budget gives `none`. Even on a cutoff,
+`Implements.trace_ofHandler_run` gives the first `k` query-answer pairs, including repetitions.
+A different path of the same program can still need more steps.
 
 Use `startChunk handler fuel input` to initialize a machine from its input and interpret the
 first chunk, and `continueChunk handler fuel chunk` for the next chunk of either a paused or a
