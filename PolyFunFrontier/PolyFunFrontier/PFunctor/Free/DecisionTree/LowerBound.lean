@@ -5,9 +5,14 @@ Authors: Devon Tuma
 -/
 
 module
+-- frontier: CslibFrontier.Computability.DecisionTree.Cost
 -- frontier: CslibFrontier.Computability.DecisionTree.Parity
 
+public import CslibFrontier.Computability.DecisionTree.Cost
 public import PolyFunFrontier.PFunctor.Free.DecisionTree
+public import PolyFun.PFunctor.Free.Path.Charge
+import PolyFun.PFunctor.Free.Path.Observation
+public import PolyFun.PFunctor.Free.Path.Parity
 
 /-!
 # Query lower bounds for free programs
@@ -30,9 +35,14 @@ transfers cslib-frontier's decision-tree lower bounds to such programs, through
   assignment, the free bits must all be queried
   (`Cslib.DecisionTree.card_free_le_of_isTotalRollBound_parity_fill`).
 
-The arguments are cslib-frontier's adversary arguments for decision trees
+These arguments are cslib-frontier's adversary arguments for decision trees
 (`Cslib.DecisionTree.complexity_parity`,
-`Cslib.DecisionTree.card_le_complexity_of_forall_update_ne`); only the transfer is proved here.
+`Cslib.DecisionTree.card_le_complexity_of_forall_update_ne`).
+
+For the converse transfer, PolyFun's path records each visit to a coordinate. The set of
+queried coordinates forgets repeats. The weighted cost on an input charges every visit.
+If an odd number of inputs pass an output test, one passing input visits every variable.
+Querying the variables once each attains the resulting weighted bound.
 
 ## Main results
 
@@ -42,6 +52,10 @@ The arguments are cslib-frontier's adversary arguments for decision trees
 * `Cslib.DecisionTree.le_of_isTotalRollBound_parity`
 * `Cslib.DecisionTree.exists_isTotalRollBound_parity`
 * `Cslib.DecisionTree.card_free_le_of_isTotalRollBound_parity_fill`
+* `Cslib.DecisionTree.queries_eq_positions`
+* `Cslib.DecisionTree.weightedCost_eq_charge`
+* `Cslib.DecisionTree.exists_queries_eq_univ_of_odd_card`
+* `Cslib.DecisionTree.exists_weightedCost_le_iff_of_odd_card`
 -/
 
 @[expose] public section
@@ -103,5 +117,87 @@ theorem card_free_le_of_isTotalRollBound_parity_fill (ρ : PartialAssignment (Fi
     (hp : ∀ x, p.foldFreeM id (fun i k => k (x i)) = parity n (ρ.fill x)) {d : ℕ}
     (hd : p.IsTotalRollBound d) : #ρ.free ≤ d :=
   (card_free_le_complexity_parity_fill ρ).trans (complexity_le_of_isTotalRollBound hp hd)
+
+/-! ## Cost on one input -/
+
+open FreeM
+
+/-- The set of queries forgets the order and repetitions of the visited positions. -/
+theorem queries_eq_positions [DecidableEq ι] (t : DecisionTree ι β) (x : ι → Bool) :
+    t.queries x = (Path.positions t.toFreeM (Path.ofHandler x t.toFreeM)).toFinset := by
+  induction t with
+  | leaf => rfl
+  | node i l r hl hr =>
+    rw [queries_node]
+    change _ = (i :: Path.positions (cond (x i) r.toFreeM l.toFreeM)
+      (Path.ofHandler x (cond (x i) r.toFreeM l.toFreeM))).toFinset
+    rw [List.toFinset_cons]
+    cases x i <;> simp only [Bool.cond_false, Bool.cond_true, hl, hr]
+
+/-- Both counts charge every visit, including a repeated query. -/
+theorem weightedCost_eq_charge (t : DecisionTree ι β) (w : ι → ℕ) (x : ι → Bool) :
+    t.weightedCost w x = Path.charge w t.toFreeM (Path.ofHandler x t.toFreeM) := by
+  induction t with
+  | leaf => rfl
+  | node i l r hl hr =>
+    rw [weightedCost_node, Nat.add_comm]
+    change _ = w i + Path.charge w (cond (x i) r.toFreeM l.toFreeM)
+      (Path.ofHandler x (cond (x i) r.toFreeM l.toFreeM))
+    cases x i <;> simp only [Bool.cond_false, Bool.cond_true, hl, hr]
+
+/-- If an odd number of inputs pass an output test, some passing input visits all
+variables. That same input witnesses the lower bound for every choice of prices. -/
+theorem exists_queries_eq_univ_of_odd_card [Fintype ι] [DecidableEq ι]
+    (t : DecisionTree ι β) (accept : β → Prop)
+    (odd : Odd (Nat.card {x // accept (t.eval x)})) :
+    ∃ x, accept (t.eval x) ∧ t.queries x = Finset.univ ∧
+      ∀ w : ι → ℕ, ∑ i, w i ≤ t.weightedCost w x := by
+  have stable (x y : ι → Bool) (same : Path.ofHandler y t.toFreeM = Path.ofHandler x t.toFreeM)
+      (ok : accept (t.eval x)) : accept (t.eval y) := by
+    have agree := (Path.ofHandler_eq_iff_agree_positions x y t.toFreeM).mp same
+    rw [t.eval_eq_of_forall_mem_queries (x := x) (y := y) ?_]
+    · exact ok
+    intro i hi
+    rw [queries_eq_positions, List.mem_toFinset] at hi
+    exact agree i hi
+  obtain ⟨x, hx, all⟩ := Path.exists_forall_mem_positions_of_odd_card
+    (P := monomial ι Bool) (I := ι) id (fun x => x) t.toFreeM
+    (fun x => accept (t.eval x)) (fun _ _ _ agree => agree) stable odd
+  refine ⟨x, hx, ?_, fun w => ?_⟩
+  · rw [queries_eq_positions, eq_univ_iff_forall]
+    exact fun i => List.mem_toFinset.mpr (all i)
+  · rw [weightedCost_eq_charge]
+    refine Path.sum_le_charge_of_subset_positions (P := monomial ι Bool) w Finset.univ ?_
+    exact fun i _ => all i
+
+/-- Querying the coordinates in a list pays their total price, including repeats. -/
+theorem weightedDepth_queryAll [DecidableEq ι] (f : (ι → Bool) → β)
+    (l : List ι) (a : ι → Bool) (w : ι → ℕ) :
+    (queryAll f l a).weightedDepth w = (l.map w).sum := by
+  unfold queryAll
+  induction l generalizing a with
+  | nil => simp [graft]
+  | cons i l ih =>
+    rw [graft_cons, weightedDepth_node, ih, ih, max_self, List.map_cons, List.sum_cons,
+      Nat.add_comm]
+
+/-- The least budget on passing inputs is the sum of the weights. Correctness of
+the tree is required on all inputs. The upper bound holds even on structural paths. -/
+theorem exists_weightedCost_le_iff_of_odd_card [Fintype ι] {f : (ι → Bool) → β}
+    (accept : β → Prop) (odd : Odd (Nat.card {x // accept (f x)})) (w : ι → ℕ) (d : ℕ) :
+    (∃ t : DecisionTree ι β, t.Computes f ∧ ∀ x, accept (f x) → t.weightedCost w x ≤ d) ↔
+      ∑ i, w i ≤ d := by
+  classical
+  constructor
+  · rintro ⟨t, ht, bound⟩
+    obtain rfl := computes_iff.mp ht
+    obtain ⟨x, hx, _, lower⟩ := t.exists_queries_eq_univ_of_odd_card accept odd
+    exact (lower w).trans (bound x hx)
+  · intro h
+    let t := queryAll f Finset.univ.toList (fun _ => false)
+    refine ⟨t, fun x => by simp [t, eval_queryAll], fun x _ => ?_⟩
+    apply (t.weightedCost_le_weightedDepth w x).trans
+    dsimp only [t]
+    rwa [weightedDepth_queryAll, Finset.sum_map_toList]
 
 end Cslib.DecisionTree

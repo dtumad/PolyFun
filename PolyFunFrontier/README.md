@@ -64,6 +64,14 @@ complete branch is strict PPT, and `consecutiveMachine_output` identifies the ma
 with the original program run through the composite handler. [Handler substitution
 regressions](PolyFunFrontierTest/Realization.lean)
 
+## Counting queries on one input
+
+[`DecisionTree/LowerBound`](PolyFunFrontier/PFunctor/Free/DecisionTree/LowerBound.lean) relates
+the set of queried coordinates and the weighted cost to the same path in the free program.
+If an odd number of inputs pass an output test, some passing input queries every coordinate.
+One query per coordinate attains the least possible worst-case budget on passing inputs, for any
+natural-number weights. The tree must compute the function on all inputs.
+
 ## Certifying a handled program
 
 A family of handled programs `fun a => (program a).liftM handler` is shown strict PPT by one of two
