@@ -383,8 +383,10 @@ final state.
 When charges depend on the handler state, `Path.exists_run_liftM_amortized` lifts the inequality
 `Φ initial + target charge ≤ source charge + Φ final` from steps to completed paths. The order
 matters for traces under concatenation. A handler can issue the first request of the next call
-early and carry its price as the potential until that call. For natural number charges, a cache
-whose size is the potential makes at most as many target calls as it grows.
+early and carry its price as the potential until that call. For a cache that grows on every
+miss, take its size as the potential, charge zero for each source call and one for each target
+call. If each step satisfies the inequality, the number of target calls is at most the growth
+of the cache.
 
 A handler that may pause
 (`runUntil`, returning the pending call and its continuation) has a budget form

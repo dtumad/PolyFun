@@ -563,8 +563,8 @@ variable {ω : Type w} [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightMo
 has a source path with the same output, and the same inequality holds for their total charges.
 
 The final potential of each step sits immediately before the next step's charge, so addition
-need not commute. For natural number charges, taking `c = 0` and `Φ` the size of a cache bounds
-the number of target calls by the growth of the cache. -/
+need not commute. For natural number charges, take `c = 0`, `d = 1` and `Φ` the size of a cache.
+Then its growth bounds the number of target calls. -/
 theorem Path.exists_run_liftM_amortized {σ : Type uB} (h : Handler (StateT σ (FreeM Q)) P)
     (Φ : σ → ω) {c : P.A → ω} {d : Q.A → ω}
     (hstep : ∀ a σ₁ (r : Path ((h a).run σ₁)),
