@@ -166,8 +166,23 @@ section that agrees with `f` on every request priced at most `b` selects the sam
 (`Path.ofHandler_eq_of_agree_of_charge_le`). For a lower bound, find requests where changing
 just that answer changes the output. With commutative addition the run under `f` pays at least
 the sum of their prices, counting each request once (`Path.sum_le_charge_of_sensitive`).
-The [flag and number example](../../PolyFunTest/PFunctor/Free/Sections.lean) counts reads of
-each input separately.
+The [flag and number example](../../PolyFunTest/PFunctor/Free/Sections.lean) returns a number
+when a flag is set and zero otherwise. On a set flag and a nonzero number, any correct program
+must read both. Some run returning zero must also read both. Change whichever request the
+program first visits last, clearing the flag or setting the number to zero. The program must
+still reach that request. This argument applies to any nonempty set of visited requests
+(`Path.exists_mem_preserving_visits`). `Path.sum_le_charge_of_subset_positions` adds the
+prices of the requests that the second run must visit.
+
+An odd count can force all the visits even when no single input is sensitive to every bit.
+Assign each input bit a request. Changing that bit may change the answer to its request
+alone. If acceptance depends only on the path and an odd number of bit strings are accepted,
+some accepting run visits every assigned request
+(`Path.exists_forall_mem_positions_of_odd_card`). Otherwise one could choose an unread bit
+from each path and flip it to pair up the accepted strings. The path, hence the choice of bit,
+would stay the same. For example, `x && (y || z)` accepts three inputs. Every program computing
+it must read all three bits on some accepting run. See
+[the three-bit example](../../PolyFunTest/PFunctor/Free/Parity.lean).
 
 The calculus:
 

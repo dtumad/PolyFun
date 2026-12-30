@@ -105,19 +105,25 @@ def answers (b : Bool) (n : ℕ) : (a : gated.A) → gated.B a
   | false => b
   | true => n
 
--- Every implementation that returns the number when the flag is set and zero otherwise
--- must read both inputs at (true, 1). Count visits to each request separately.
-example (p : FreeM gated ℕ)
-    (correct : ∀ b n, output p (ofHandler (answers b n) p) = if b then n else 0) :
-    (fun _ : Bool => (1 : ℕ)) ≤ charge (fun a i => if a = i then 1 else 0) p
-      (ofHandler (answers true 1) p) := by
-  let c : Bool → Bool → ℕ := fun a i => if a = i then 1 else 0
-  have total : ∑ a ∈ ({false, true} : Finset Bool), c a = fun _ => 1 := by
-    funext i
-    cases i <;> simp [c]
-  rw [← total]
-  refine sum_le_charge_of_sensitive c (answers true 1) p _ ?_
-  intro a _
+/-- One implementation reads the flag first. -/
+def gatedRead : FreeM gated ℕ :=
+  .liftBind false fun b => cond b (FreeM.lift (P := gated) true) (pure 0)
+
+example (b : Bool) (n : ℕ) :
+    output gatedRead (ofHandler (answers b n) gatedRead) = if b then n else 0 := by
+  cases b <;> rfl
+
+section
+
+variable (p : FreeM gated ℕ)
+  (correct : ∀ b n, output p (ofHandler (answers b n) p) = if b then n else 0)
+
+include correct
+
+-- Starting at (true, 1), changing either answer alone can make the output zero.
+private theorem alternative (a : gated.A) :
+    ∃ g : (i : gated.A) → gated.B i, (∀ i, i ≠ a → g i = answers true 1 i) ∧
+      output p (ofHandler g p) = 0 := by
   cases a
   · refine ⟨answers false 1, ?_, by simp [correct]⟩
     intro i hi
@@ -129,5 +135,36 @@ example (p : FreeM gated ℕ)
     cases i
     · rfl
     · exact absurd rfl hi
+
+-- Every correct implementation reads both inputs at (true, 1).
+example :
+    (fun _ : Bool => (1 : ℕ)) ≤ charge (fun a i => if a = i then 1 else 0) p
+      (ofHandler (answers true 1) p) := by
+  let c : Bool → Bool → ℕ := fun a i => if a = i then 1 else 0
+  have total : ∑ a ∈ ({false, true} : Finset Bool), c a = fun _ => 1 := by
+    funext i
+    cases i <;> simp [c]
+  rw [← total]
+  refine sum_le_charge_of_sensitive c (answers true 1) p _ ?_
+  intro a _
+  obtain ⟨g, agree, zero⟩ := alternative p correct a
+  exact ⟨g, agree, by simp [zero, correct]⟩
+
+-- Either request could come first. There is always a zero-output run with both visits.
+example : ∃ g : (i : gated.A) → gated.B i,
+    output p (ofHandler g p) = 0 ∧ (2 : ℕ) ≤ charge (fun _ => 1) p (ofHandler g p) := by
+  have visits : ∀ i ∈ (Set.univ : Set gated.A), i ∈ positions p (ofHandler (answers true 1) p) := by
+    intro i _
+    obtain ⟨g, agree, zero⟩ := alternative p correct i
+    exact mem_positions_of_output_ne agree (by simp [zero, correct])
+  obtain ⟨a, _, keep⟩ := exists_mem_preserving_visits _ _ ⟨false, Set.mem_univ _⟩ visits
+  obtain ⟨g, agree, zero⟩ := alternative p correct a
+  refine ⟨g, zero, ?_⟩
+  have bound := sum_le_charge_of_subset_positions (fun _ => (1 : ℕ))
+    (p := p) (r := ofHandler g p) ({false, true} : Finset Bool)
+    (fun i _ => keep g agree i (Set.mem_univ i))
+  simpa using bound
+
+end
 
 end PolyFunTest.Sections

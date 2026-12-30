@@ -28,6 +28,8 @@ different answers to it is selected by no section.
   and after relabelling along a lens.
 - `PFunctor.FreeM.Path.exists_mem_positions_of_output_ne` locates a disagreement on the first
   run whenever the two outputs differ.
+- `PFunctor.FreeM.Path.exists_mem_preserving_visits` locates a reply that can change while
+  every required request is still visited.
 - `PFunctor.FreeM.Path.ofHandler_eq_of_agree_of_charge_le` lets a second section reproduce a
   budgeted run by matching answers at every request within budget.
 - `PFunctor.FreeM.Path.sum_le_charge_of_sensitive` bounds the total price of a finite set of
@@ -111,6 +113,51 @@ theorem ofHandler_eq_of_agree_of_charge_le {ω : Type*} [AddMonoid ω] [Preorder
   ofHandler_eq_of_agree_positions f g p fun a ha =>
     agree a ((le_charge_of_mem_positions c ha).trans h)
 
+/-- If changing just one reply changes the output, the first run visits that request. -/
+theorem mem_positions_of_output_ne {f g : (a : P.A) → P.B a} {p : FreeM P α} {a : P.A}
+    (agree : ∀ i, i ≠ a → g i = f i)
+    (h : output p (ofHandler g p) ≠ output p (ofHandler f p)) :
+    a ∈ positions p (ofHandler f p) := by
+  obtain ⟨i, hi, ne⟩ := exists_mem_positions_of_output_ne f g p h.symm
+  by_cases e : i = a
+  · exact e ▸ hi
+  · exact False.elim (ne (agree i e).symm)
+
+/-- In any nonempty set of visited requests, there is a request such that changing only its
+reply preserves a visit to every member. Choose the last request to be visited for the first
+time. Later visits, including repetitions, may change. -/
+theorem exists_mem_preserving_visits (f : (a : P.A) → P.B a) (p : FreeM P α)
+    {s : Set P.A} (ne : s.Nonempty) (visits : ∀ i ∈ s, i ∈ positions p (ofHandler f p)) :
+    ∃ a ∈ s, ∀ g : (i : P.A) → P.B i, (∀ i, i ≠ a → g i = f i) →
+      ∀ i ∈ s, i ∈ positions p (ofHandler g p) := by
+  induction p using FreeM.rec generalizing s with
+  | pure x =>
+    obtain ⟨i, hi⟩ := ne
+    exact False.elim (List.not_mem_nil (visits i hi))
+  | liftBind a k ih =>
+    simp only [ofHandler_liftBind, positions_liftBind, List.mem_cons] at visits ⊢
+    by_cases more : {i ∈ s | i ≠ a}.Nonempty
+    · obtain ⟨j, ⟨hj, hja⟩, keep⟩ := ih (f a) more
+        (fun i hi => (visits i hi.1).resolve_left hi.2)
+      refine ⟨j, hj, fun g same i hi => ?_⟩
+      rw [same a (Ne.symm hja)]
+      exact or_iff_not_imp_left.mpr fun h => keep g same i ⟨hi, h⟩
+    · obtain ⟨i, hi⟩ := ne
+      refine ⟨i, hi, fun _ _ j hj => Or.inl ?_⟩
+      by_contra h
+      exact more ⟨j, hj, h⟩
+
+/-- Any path pays at least the sum of the prices of a finite set of visited requests, counted
+once each. This also applies to paths that give different replies to a repeated request. -/
+theorem sum_le_charge_of_subset_positions {ω : Type*} [AddCommMonoid ω] [Preorder ω]
+    [CanonicallyOrderedAdd ω] (c : P.A → ω) {p : FreeM P α} {r : Path p} (s : Finset P.A)
+    (visits : ∀ a ∈ s, a ∈ positions p r) : ∑ a ∈ s, c a ≤ charge c p r := by
+  classical
+  rw [charge_eq_traceList_charge]
+  refine le_trans ?_ (TraceList.freshCharge_le_charge c ∅ _)
+  rw [TraceList.freshCharge, Finset.sdiff_empty]
+  exact Finset.sum_le_sum_of_subset fun a ha => List.mem_toFinset.mpr (visits a ha)
+
 /-- Suppose each request in `s` admits a change of answer that changes the output while
 all other answers stay fixed at `f`. The run under `f` pays for every request in `s` at
 least once. The changes may select different paths. -/
@@ -119,17 +166,9 @@ theorem sum_le_charge_of_sensitive {ω : Type*} [AddCommMonoid ω] [Preorder ω]
     (s : Finset P.A) (sensitive : ∀ a ∈ s, ∃ g : (i : P.A) → P.B i,
       (∀ i, i ≠ a → g i = f i) ∧ output p (ofHandler g p) ≠ output p (ofHandler f p)) :
     ∑ a ∈ s, c a ≤ charge c p (ofHandler f p) := by
-  classical
-  rw [charge_eq_traceList_charge]
-  refine le_trans ?_ (TraceList.freshCharge_le_charge c ∅ _)
-  rw [TraceList.freshCharge, Finset.sdiff_empty]
-  refine Finset.sum_le_sum_of_subset ?_
+  apply sum_le_charge_of_subset_positions c s
   intro a ha
   obtain ⟨g, same, changed⟩ := sensitive a ha
-  obtain ⟨i, hi, ne⟩ := exists_mem_positions_of_output_ne f g p changed.symm
-  have h : i = a := by
-    by_contra h
-    exact ne (same i h).symm
-  exact List.mem_toFinset.mpr (h ▸ hi)
+  exact mem_positions_of_output_ne same changed
 
 end PFunctor.FreeM.Path
