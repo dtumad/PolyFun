@@ -23,6 +23,7 @@ Checks for `PolyFun.PFunctor.Handler.Charge`:
   fallback answers beyond it;
 * a caching handler makes a target call only on a miss, which grows its cache, so the amortized
   transfer bounds its target calls by the growth of the cache;
+* a handler that executes one request of the next call early preserves the order of charges;
 * a pausing run makes at most as many target calls as its potential pays for, with or without a
   charge on the source program, and a paused continuation keeps the program's budget;
 * scripted runs reveal the budget of a program along the answers its private draws can give, and
@@ -159,7 +160,7 @@ def cached : Handler (StateT (Finset ℕ) (FreeM Keys)) Keys where
   else (fun b => (b, insert k cache)) <$> FreeM.lift (P := Keys) k
 
 theorem cached_step (a : ℕ) (σ₁ : Finset ℕ) (r : Path ((cached a).run σ₁)) :
-    Path.charge (fun _ => (1 : ℕ)) _ r + σ₁.card ≤ (output _ r).2.card + 0 := by
+    σ₁.card + Path.charge (fun _ => (1 : ℕ)) _ r ≤ 0 + (output _ r).2.card := by
   by_cases h : a ∈ σ₁
   · have hx : (cached a).run σ₁ = pure (true, σ₁) := by simp [cached, StateT.run, h]
     revert r
@@ -171,18 +172,50 @@ theorem cached_step (a : ℕ) (σ₁ : Finset ℕ) (r : Path ((cached a).run σ�
     revert r
     rw [hx]
     rintro ⟨b, ⟨⟩⟩
-    change 1 + 0 + σ₁.card ≤ (insert a σ₁).card + 0
+    change σ₁.card + (1 + 0) ≤ 0 + (insert a σ₁).card
     rw [Finset.card_insert_of_notMem h]
     omega
 
 /-- Every completed path of a cached run makes at most as many target calls as the cache grew. -/
 example {α : Type} (x : FreeM Keys α) (σ₀ : Finset ℕ) (q : Path ((x.liftM cached).run σ₀)) :
-    Path.charge (fun _ => (1 : ℕ)) _ q + σ₀.card ≤ (output _ q).2.card := by
+    σ₀.card + Path.charge (fun _ => (1 : ℕ)) _ q ≤ (output _ q).2.card := by
   obtain ⟨p, -, hle⟩ := Path.exists_run_liftM_amortized cached (fun σ => σ.card)
     (c := fun _ => (0 : ℕ)) cached_step x σ₀ q
-  have hp : Path.charge (fun _ => (0 : ℕ)) x p = 0 :=
-    Path.charge_map_addMonoidHom (c := fun _ : Keys.A => (0 : ℕ)) (0 : ℕ →+ ℕ) x p
-  simpa [hp] using hle
+  simpa only [Path.charge_const_zero, zero_add] using hle
+
+/-! ## A handler with one request of lookahead -/
+
+abbrev Bits : PFunctor := ⟨Bool, fun _ => Unit⟩
+
+/-- Each call needs `false` followed by `true`. Every other call issues the first request of
+the next pair early. The state records whether that request has already run. -/
+def ahead : Handler (StateT Bool (FreeM Bits)) Coin where
+  toFun _ ready :=
+    if ready then .liftBind true fun _ => .pure (true, false)
+    else .liftBind false fun _ => .liftBind true fun _ =>
+      .liftBind false fun _ => .pure (true, true)
+
+/-- The trace price can be a word under concatenation. No permutation of the requests is needed. -/
+example {ω : Type} [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightMono ω]
+    (d : Bool → ω) {α : Type} (x : FreeM Coin α) (q : Path ((x.liftM ahead).run false)) :
+    ∃ p : Path x, (output _ q).1 = output x p ∧
+      Path.charge d _ q ≤ Path.charge (fun _ => d false + d true) x p +
+        (if (output _ q).2 then d false else 0) := by
+  have hstep (a : Coin.A) (ready : Bool) (r : Path ((ahead a).run ready)) :
+      (if ready then d false else 0) + Path.charge d _ r ≤
+        (d false + d true) + (if (output _ r).2 then d false else 0) := by
+    cases ready with
+    | false =>
+      rcases r with ⟨_, _, _, ⟨⟩⟩
+      change 0 + (d false + (d true + (d false + 0))) ≤ d false + d true + d false
+      simp [add_assoc]
+    | true =>
+      rcases r with ⟨_, ⟨⟩⟩
+      change d false + (d true + 0) ≤ d false + d true + 0
+      simp
+  simpa only [Bool.false_eq_true, ↓reduceIte, zero_add] using
+    Path.exists_run_liftM_amortized ahead (fun ready => if ready then d false else 0)
+      hstep x false q
 
 /-! ## A pausing run -/
 

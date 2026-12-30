@@ -378,9 +378,15 @@ with each call charged the worst case of its implementation, `handlerCost` (`cos
 state gives the same transfer (`IsChargeBound.run_liftM`). If the bound holds only from the states
 of an invariant that every call keeps, or only along allowed answers, use
 `IsChargeBoundUnder.run_liftM`. `wpFold_demonicUnder_run_liftM` then gives the invariant at the
-final state. When the step's target charge depends on the state, a potential pays for it: `Path.exists_run_liftM_amortized` bounds the target charge
-of every completed path by the source charge plus the growth of the potential. A cache whose size
-is the potential makes at most as many target calls as it grows. A handler that may pause
+final state.
+
+When charges depend on the handler state, `Path.exists_run_liftM_amortized` lifts the inequality
+`Φ initial + target charge ≤ source charge + Φ final` from steps to completed paths. The order
+matters for traces under concatenation. A handler can issue the first request of the next call
+early and carry its price as the potential until that call. For natural number charges, a cache
+whose size is the potential makes at most as many target calls as it grows.
+
+A handler that may pause
 (`runUntil`, returning the pending call and its continuation) has a budget form
 (`IsChargeBound.runUntil`, in a cancellative cost type such as `ℕ`), and every paused
 continuation stays within the interrupted program's budget (`IsChargeBound.runUntil_paused`).

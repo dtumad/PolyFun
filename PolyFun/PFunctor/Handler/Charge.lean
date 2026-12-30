@@ -35,9 +35,9 @@ For a handler into `StateT σ (FreeM Q)` whose step bound holds from every state
 holds (`FreeM.IsChargeBound.run_liftM`). `FreeM.IsChargeBoundUnder.run_liftM` asks for the step
 bound only from the states of an invariant and along allowed answers, and
 `FreeM.wpFold_demonicUnder_run_liftM` carries the invariant to the final state. When the step's
-target charge depends on the state, a potential pays for it: `Path.exists_run_liftM_amortized`
-bounds the target charge of every completed path by the source charge plus the growth of the
-potential. The other step conditions in this module are required from every handler state.
+target charge depends on the state, `Path.exists_run_liftM_amortized` relates the charges of
+completed paths using a potential on the state. It preserves the order of the charges.
+The other step conditions in this module are required from every handler state.
 
 ## Pausing runs
 
@@ -556,44 +556,38 @@ end Stateful
 
 section Amortized
 
-variable {ω : Type w} [AddCommMonoid ω] [Preorder ω] [AddLeftMono ω]
+variable {ω : Type w} [AddMonoid ω] [Preorder ω] [AddLeftMono ω] [AddRightMono ω]
 
-/-- **Amortized completed-path transfer.** Suppose a potential `Φ` on the handler state pays for
-the target charge of each step: along every completed path of the implementation of a call at `a`
-from `σ₁` to `σ₂`, the target charge plus `Φ σ₁` is at most `Φ σ₂` plus the source charge `c a`.
-Then every completed path of the simulation from `σ₀` to a final state `σ` refines to a source
-path with the same output, and the target charge plus `Φ σ₀` is at most `Φ σ` plus the source
-charge. With `c = 0` and `Φ` the size of a cache, this bounds the target calls of a caching
-handler by the growth of its cache. -/
+/-- **Amortized completed-path transfer.** Suppose each completed step of the handler satisfies
+`Φ initial + target charge ≤ source charge + Φ final`. Then every completed simulation path
+has a source path with the same output, and the same inequality holds for their total charges.
+
+The final potential of each step sits immediately before the next step's charge, so addition
+need not commute. For natural number charges, taking `c = 0` and `Φ` the size of a cache bounds
+the number of target calls by the growth of the cache. -/
 theorem Path.exists_run_liftM_amortized {σ : Type uB} (h : Handler (StateT σ (FreeM Q)) P)
     (Φ : σ → ω) {c : P.A → ω} {d : Q.A → ω}
     (hstep : ∀ a σ₁ (r : Path ((h a).run σ₁)),
-      Path.charge d _ r + Φ σ₁ ≤ Φ (output _ r).2 + c a)
+      Φ σ₁ + Path.charge d _ r ≤ c a + Φ (output _ r).2)
     (x : FreeM P α) (σ₀ : σ) (q : Path ((x.liftM h).run σ₀)) :
     ∃ p : Path x, (output _ q).1 = output x p ∧
-      Path.charge d _ q + Φ σ₀ ≤ Φ (output _ q).2 + Path.charge c x p := by
+      Φ σ₀ + Path.charge d _ q ≤ Path.charge c x p + Φ (output _ q).2 := by
   induction x using FreeM.rec generalizing σ₀ with
-  | pure a => exact ⟨⟨⟩, rfl, le_of_eq ((zero_add (Φ σ₀)).trans (add_zero (Φ σ₀)).symm)⟩
+  | pure a => exact ⟨⟨⟩, rfl, le_of_eq ((add_zero (Φ σ₀)).trans (zero_add (Φ σ₀)).symm)⟩
   | liftBind a r ih =>
     change Path (FreeM.bind ((h a).run σ₀) fun p => ((r p.1).liftM h).run p.2) at q
     let sp := Path.splitBind ((h a).run σ₀) (fun p => ((r p.1).liftM h).run p.2) q
     obtain ⟨p, hout, hle⟩ := ih (output _ sp.1).1 (output _ sp.1).2 sp.2
-    refine ⟨⟨(output _ sp.1).1, p⟩, ?_, ?_⟩
-    · exact (congrArg Prod.fst (Path.output_splitBind ((h a).run σ₀)
-        (fun p => ((r p.1).liftM h).run p.2) q)).trans hout
-    · have hq := Path.charge_splitBind (c := d) ((h a).run σ₀)
-        (fun p => ((r p.1).liftM h).run p.2) q
-      have hs := hstep a σ₀ sp.1
-      have hout' : output _ q = output _ sp.2 :=
-        Path.output_splitBind ((h a).run σ₀) (fun p => ((r p.1).liftM h).run p.2) q
-      change Path.charge d _ q + Φ σ₀ ≤ Φ (output _ q).2 + (c a + Path.charge c (r _) p)
-      rw [hq, hout']
-      calc Path.charge d _ sp.1 + Path.charge d _ sp.2 + Φ σ₀
-          = (Path.charge d _ sp.1 + Φ σ₀) + Path.charge d _ sp.2 := by ac_rfl
-        _ ≤ (Φ (output _ sp.1).2 + c a) + Path.charge d _ sp.2 := add_le_add hs le_rfl
-        _ = (Path.charge d _ sp.2 + Φ (output _ sp.1).2) + c a := by ac_rfl
-        _ ≤ (Φ (output _ sp.2).2 + Path.charge c (r _) p) + c a := add_le_add hle le_rfl
-        _ = Φ (output _ sp.2).2 + (c a + Path.charge c (r _) p) := by ac_rfl
+    have hout' : output _ q = output _ sp.2 :=
+      Path.output_splitBind ((h a).run σ₀) (fun p => ((r p.1).liftM h).run p.2) q
+    refine ⟨⟨(output _ sp.1).1, p⟩, (congrArg Prod.fst hout').trans hout, ?_⟩
+    have hq := Path.charge_splitBind (c := d) ((h a).run σ₀)
+      (fun p => ((r p.1).liftM h).run p.2) q
+    change Φ σ₀ + Path.charge d _ q ≤ c a + Path.charge c (r _) p + Φ (output _ q).2
+    rw [hq, hout', ← add_assoc]
+    refine (add_le_add (hstep a σ₀ sp.1) le_rfl).trans ?_
+    rw [add_assoc, add_assoc]
+    exact add_le_add le_rfl hle
 
 end Amortized
 
