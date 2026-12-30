@@ -160,6 +160,18 @@ monotone total roll bound for an input family into a CSLib query upper bound. Th
 fail. A program that asks the same Boolean question twice and asks a third time if the answers
 differ takes exactly two steps for every fixed oracle. Its tree admits a three-step path.
 
+When a family of inputs gives distinct outputs, their reply sequences form a prefix-free
+code. Choose a width for each request. The reply block of that width need only distinguish
+the different replies **on the family**. A request with a fixed answer can use zero symbols.
+`Path.kraft_le_one_of_injective` applies Mathlib's Kraft inequality to the charges.
+For an alphabet of size `m > 0` and a budget of `b`, at most `m ^ b` inputs can be
+distinguished (`Path.card_le_pow_of_injective`). The budget need hold only on these runs.
+
+For binary replies, `Path.mul_card_le_sum_charge_add_pow` gives a lower bound on the
+sum of charges. For any natural `k`, the sum over `n` inputs plus `2 ^ k` is at least
+`(k + 1) * n`. For instance, five distinct results need at least twelve bits in total
+(take `k = 3`), so at least one run needs three bits.
+
 The calculus:
 
 - `Path.splitBind` splits a path through `x >>= f` into a path through `x` and one through the
