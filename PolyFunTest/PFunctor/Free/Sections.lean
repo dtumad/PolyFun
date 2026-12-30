@@ -26,6 +26,19 @@ abbrev bits : PFunctor.{0, 0} := ⟨Bool, fun _ => Bool⟩
 /-- Ask the request `false` twice and return the second answer. -/
 def repeatRead : FreeM bits Bool := (FreeM.lift false).bind fun _ => FreeM.lift false
 
+/-! ## Reading a vector
+
+The order and multiplicity of the requests matter even if no section selects the path. -/
+
+private def address (i : Fin 3) : Bool := decide (i.val > 0)
+
+example {ω : Type} [AddMonoid ω] (c : Bool → ω) :
+    let f := fun i => FreeM.lift (P := bits) (address i)
+    ∀ p : Path (Vector.ofFnM f), charge c (Vector.ofFnM f) p = c false + (c true + c true) := by
+  intro f p
+  refine (charge_ofFnM f (c ∘ address) (fun _ => charge_lift _) p).trans ?_
+  simp [List.ofFn_succ, Function.comp_def, address]
+
 /-! ## Visited positions
 
 The run asks `false` twice and never asks `true`. The first example fails if the criterion asks for

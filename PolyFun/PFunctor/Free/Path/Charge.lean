@@ -59,6 +59,8 @@ sums the weights a `Decoration (fun _ => ω)` puts on the nodes along a path. It
 - `PFunctor.FreeM.Path.joinBind_splitBind`: joining the split parts recovers the path.
 - `PFunctor.FreeM.withPath_bind`: a bind run with its path runs the two parts with theirs.
 - `PFunctor.FreeM.Path.charge_splitBind`: a bind path's charge is the sum over the split parts.
+- `PFunctor.FreeM.Path.charge_ofFnM`: when each entry has a fixed charge, building a vector
+  adds those charges in index order.
 - `PFunctor.FreeM.Path.charge_joinBind`: a joined path's charge is the sum over the given parts.
 - `PFunctor.FreeM.Path.positions_joinBind`: a joined path visits the positions of its first part,
   then those of its second.
@@ -140,6 +142,12 @@ theorem charge_liftBind [Add ω] [Zero ω] (a : P.A) (next : P.B a → FreeM P �
     (tail : Path (next answer)) :
     charge c (FreeM.liftBind a next) ⟨answer, tail⟩ = c a + charge c (next answer) tail :=
   rfl
+
+/-- A single request costs its declared price on every reply. -/
+theorem charge_lift [AddZeroClass ω] (a : P.A) (p : Path (FreeM.lift (P := P) a)) :
+    charge c (FreeM.lift a) p = c a := by
+  rcases p with ⟨_, _⟩
+  exact add_zero _
 
 /-- A zero charge costs nothing along a path. -/
 @[simp]
@@ -281,6 +289,20 @@ theorem charge_splitBind [AddMonoid ω] {β : Type v'} (x : FreeM P α) (f : α 
     change c a + charge c _ q = (c a + charge c (r b) (splitBind (r b) f q).1) + _
     rw [ih b q, add_assoc]
     rfl
+
+/-- If each entry has the same charge on all its paths, every completed path through
+`Vector.ofFnM f` pays the sum of the entry charges in index order. -/
+theorem charge_ofFnM [AddMonoid ω] {n : ℕ} (f : Fin n → FreeM P α) (B : Fin n → ω)
+    (hf : ∀ i (p : Path (f i)), charge c (f i) p = B i) :
+    ∀ p : Path (Vector.ofFnM f), charge c (Vector.ofFnM f) p = (List.ofFn B).sum := by
+  induction n with
+  | zero =>
+    rw [Vector.ofFnM_zero]
+    simp [charge_pure]
+  | succ n ih =>
+    rw [Vector.ofFnM_succ', List.ofFn_succ, List.sum_cons]
+    intro p
+    erw [charge_splitBind, hf, charge_splitBind, ih _ _ (fun i => hf i.succ), charge_pure, add_zero]
 
 /-- Join a completed path through `x` with a completed path through the continuation at its
 output: the inverse of `splitBind`. -/

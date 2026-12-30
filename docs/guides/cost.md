@@ -176,6 +176,10 @@ The calculus:
   `joinBind_splitBind`). The charge adds (`charge_splitBind`, `charge_joinBind`).
   The path a fixed answer selector picks through `x >>= f` joins the paths it picks through `x`
   and through the continuation at that path's output (`Path.ofHandler_bind`).
+- If every path through entry `i` costs `B i`, every path through `Vector.ofFnM f` costs
+  `(List.ofFn B).sum` (`Path.charge_ofFnM`). This counts repeated requests in index order,
+  even for noncommutative costs. For a vector of single reads, `Path.charge_lift` supplies
+  the premise.
 - Paths pull back along lenses and leaf maps (`charge_pullMapLens`, `charge_pullMap`); along a
   lens whose charges agree up to an additive map, the charge is that map applied
   (`charge_mapLens_eq_map`).
