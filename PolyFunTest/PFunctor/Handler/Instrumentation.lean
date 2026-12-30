@@ -8,7 +8,7 @@ module
 
 public import Mathlib.Control.ULift
 public import PolyFun.PFunctor.Free.Basic
-public import PolyFun.PFunctor.Handler.Instrumentation
+public import PolyFun.PFunctor.Handler.Instrumentation.Free
 
 /-!
 # Handler instrumentation regression tests
@@ -218,5 +218,22 @@ example : (universeHandler.liftTarget HighOption) Nat =
     ULift.up (some 7) := by
   change ULift.up (some 7) = ULift.up (some 7)
   rfl
+
+-- The first reply is 2, then the chosen second operation returns 5.
+example :
+    ((twoNodeProgram.liftM (answerHandler.postInsert fun _ b =>
+      modify fun n => 10 * n + b) : StateT Nat Id Nat).run 1) = (25, 125) := by
+  erw [run_liftM_postInsert_eq_foldl answerHandler (fun _ b => b)
+    (fun n b => 10 * n + b) 1 twoNodeProgram]
+  simp [twoNodeProgram, answerHandler, -bind_pure_comp]
+  rfl
+
+-- An absent reply gives neither a result nor a final accumulator.
+example :
+    ((twoNodeProgram.liftM (failingHandler.postInsert fun _ b =>
+      modify fun n => 10 * n + b) : StateT Nat Option Nat).run 1) = none := by
+  rw [run_liftM_postInsert_eq_foldl failingHandler (fun _ b => b)
+    (fun n b => 10 * n + b)]
+  simp [twoNodeProgram, failingHandler]
 
 end PFunctor.Handler.Instrumentation.Tests

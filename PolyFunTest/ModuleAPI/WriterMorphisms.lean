@@ -30,4 +30,11 @@ example {ω : Type u} [AddMonoid ω] (x : WriterT (Multiplicative ω) m α) (t :
     (WriterT.toStateTHom x).run t = (fun p => (p.1, t + Multiplicative.toAdd p.2)) <$> x.run :=
   rfl
 
+-- The two events are appended to the initial digit in order. Reversing them gives 121.
+example (x : WriterT (List ℕ) Id Unit) (h : x.run = ((), [1, 2])) :
+    (WriterT.actionHom [] (· ++ ·) (fun s l => l.foldl (fun a b : ℕ => 10 * a + b) s)
+      (fun _ => List.foldl_nil) (fun _ _ _ => List.foldl_append) x).run 1 = ((), 112) := by
+  rw [WriterT.run_actionHom, h]
+  rfl
+
 end PolyFunTest.ModuleAPI.WriterMorphisms

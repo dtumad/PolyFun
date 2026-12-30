@@ -11,7 +11,7 @@ public import PolyFun.PFunctor.Handler.Free
 public import PolyFun.Control.Monad.Hom.Writer
 
 /-!
-# Trace erasure for free handler interpretation
+# Erasing and folding traces of free programs
 
 This file shows that forgetting the writer log of an instrumented handler recovers the
 uninstrumented run of a free program through `FreeM.liftM`. The writer handlers, such as
@@ -25,6 +25,8 @@ lifts the one-operation erasure law to every free program.
 
 * `PFunctor.Handler.fst_map_run_liftM_withTraceAppend`: erasing the trace of `withTraceAppend`
   recovers the uninstrumented fold.
+* `PFunctor.Handler.run_liftM_postInsert_eq_foldl`: updating state after each response agrees with
+  a left fold over the list of emitted events.
 * `PFunctor.Handler.fst_map_run_liftM_writerT`: erasing the log of any handler into a writer runs
   the handler with its logs forgotten.
 -/
@@ -56,5 +58,26 @@ theorem fst_map_run_liftM_writerT {w : Type u} [Monoid w] (h : Handler (WriterT 
     (x : FreeM p α) :
     Prod.fst <$> (x.liftM h).run = x.liftM fun a => Prod.fst <$> (h a).run :=
   FreeM.liftM_natural h (WriterT.eraseHom (1 : w) (· * ·)) x
+
+/-- Updating the state after each response gives the same effect, result and final state as
+building the list of events and folding it from left to right. An event may depend on both
+the operation and its response. -/
+theorem run_liftM_postInsert_eq_foldl {σ ε : Type u} (h : Handler m p)
+    (event : (a : p.A) → p.B a → ε) (step : σ → ε → σ) (init : σ) (x : FreeM p α) :
+    ((x.liftM (h.postInsert fun a b => modify (fun s => step s (event a b))) :
+      StateT σ m α).run init) =
+      (fun y => (y.1, y.2.foldl step init)) <$>
+        (x.liftM (h.withTraceAppend fun a b => [event a b])).run := by
+  let φ : WriterT (List ε) m →ᵐ StateT σ m :=
+    WriterT.actionHom [] (· ++ ·) (fun s l => l.foldl step s)
+      (fun _ => List.foldl_nil) (fun _ _ _ => List.foldl_append)
+  change _ = (φ (x.liftM (h.withTraceAppend fun a b => [event a b]))).run init
+  rw [FreeM.liftM_natural]
+  congr 2
+  funext a
+  ext s
+  unfold φ
+  erw [WriterT.run_actionHom]
+  simp [Functor.map_map]
 
 end PFunctor.Handler

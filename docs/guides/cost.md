@@ -418,6 +418,12 @@ on reachable states needs a state type that excludes the unreachable ones.
   additive hom `f` is charging by `f ∘ c` (`mapOutputHom_liftM_withChargeW`). The two writer
   morphisms behind these laws, `WriterT.mapOutputHom` and `WriterT.toStateTHom`, are in
   `PolyFun/Control/Monad/Hom/Writer.lean`.
+- A response-dependent event can update state immediately. For any lawful base monad,
+  `PFunctor.Handler.run_liftM_postInsert_eq_foldl` gives the same result and final state as
+  first logging each event and then folding the list in order. This works for an arbitrary
+  initial state. Both the fold and the additive meter use `WriterT.actionHom`. Its two laws
+  say that an empty log leaves the state alone and that appending logs applies their updates
+  in order.
 - `h.withBudget c B` refuses any call that would overspend, and `h.withBudgetOr c B fallback`
   answers it with a fallback. On a program within budget neither intervenes
   (`run_liftM_withBudget_of_isChargeBound`, `run_liftM_withBudgetOr_of_isChargeBound`).

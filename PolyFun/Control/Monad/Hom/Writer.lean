@@ -14,15 +14,16 @@ public import PolyFun.Control.Monad.Hom
 # Writer transformers on monad morphisms
 
 `WriterT ω` maps a monad morphism `φ : m →ᵐ n` to a morphism `WriterT ω m →ᵐ WriterT ω n` that
-applies `φ` to the base computation of the result and the log. Three more morphisms in this
-file reinterpret the log over `m`. One discards the output, one maps it along a monoid
-homomorphism, and one reads an additive log as the amount added to a running total in `StateT`.
+applies `φ` to the base computation of the result and the log. Other morphisms discard the
+output, map it along a monoid homomorphism or apply it to a state. An additive log, for
+example, adds its value to a running total.
 
 ## Main definitions
 
 - `WriterT.eraseHom`: the morphism `WriterT ω m →ᵐ m` that discards the output.
 - `WriterT.mapHom`: a morphism `m →ᵐ n` mapped through `WriterT ω`.
 - `WriterT.mapOutputHom`: the morphism that maps the output along a monoid homomorphism.
+- `WriterT.actionHom`: the morphism that applies the log to a state in emission order.
 - `WriterT.toStateTHom`: the morphism `WriterT (Multiplicative κ) m →ᵐ StateT κ m` that adds the
   log to the state.
 
@@ -55,6 +56,35 @@ def eraseHom (empty : ω) (append : ω → ω → ω) :
 @[simp] theorem eraseHom_apply (empty : ω) (append : ω → ω → ω)
     (x : WriterT ω m α) :
     eraseHom empty append x = Prod.fst <$> x.run := rfl
+
+/-! ## Applying a log to a state -/
+
+section action
+
+variable {σ : Type u} (empty : ω) (append : ω → ω → ω) (act : σ → ω → σ)
+  (unit : ∀ s, act s empty = s)
+  (assoc : ∀ s l r, act s (append l r) = act (act s l) r)
+
+/-- Apply the log to an initial state. A right action sends the empty output to the identity
+and sequential composition to successive updates. These are exactly the two morphism laws. -/
+def actionHom :
+    letI := WriterT.monad (M := m) empty append
+    WriterT ω m →ᵐ StateT σ m := by
+  letI := WriterT.monad (M := m) empty append
+  exact {
+    toFun := fun _ x => StateT.mk fun s => (fun p => (p.1, act s p.2)) <$> x.run
+    toFun_pure' := fun a => by
+      ext s
+      simp [unit]
+    toFun_bind' := fun x y => by
+      ext s
+      simp [map_bind, bind_map_left, assoc] }
+
+@[simp] lemma run_actionHom (x : WriterT ω m α) (s : σ) :
+    (actionHom empty append act unit assoc x).run s =
+      (fun p => (p.1, act s p.2)) <$> x.run := rfl
+
+end action
 
 variable [Monoid ω]
 
@@ -120,14 +150,9 @@ variable {κ : Type u} [AddMonoid κ]
 /-- Read an additive log as the amount added to a running total: from the total `t`, a writer run
 ends at `t` plus its log, added on the right. This is a monad morphism because addition is
 associative and `0` is a right identity; it does not need commutativity. -/
-def toStateTHom : WriterT (Multiplicative κ) m →ᵐ StateT κ m where
-  toFun _ x := StateT.mk fun t => (fun p => (p.1, t + Multiplicative.toAdd p.2)) <$> x.run
-  toFun_pure' a := by
-    ext t
-    simp
-  toFun_bind' x y := by
-    ext t
-    simp [map_bind, bind_map_left, add_assoc]
+def toStateTHom : WriterT (Multiplicative κ) m →ᵐ StateT κ m :=
+  actionHom 1 (· * ·) (fun t x => t + x.toAdd) add_zero
+    fun t x y => (add_assoc t x.toAdd y.toAdd).symm
 
 @[simp] lemma run_toStateTHom (x : WriterT (Multiplicative κ) m α) (t : κ) :
     (toStateTHom x).run t = (fun p => (p.1, t + Multiplicative.toAdd p.2)) <$> x.run := rfl
